@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using LibBundledGGPK3;
@@ -86,7 +85,7 @@ for (var row = 0; row < mods.RowCount; row++)
             continue;
         var line = lines.TryGetValue(description.Key, out var existing) ? existing : lines[description.Key] = new Line(description, Category(description));
         line.Mods.Add(mods.String(row, 0));
-        line.Sample(statIds[stat], min, max);
+        line.Observe(statIds[stat], min, max);
     }
 }
 Console.WriteLine($"{affixes} affixes, {lines.Count} description lines");
@@ -113,9 +112,9 @@ for (var row = 0; row < mods.RowCount; row++)
             supporterOnly.Add(line);
         }
         line.Mods.Add(mods.String(row, 0));
-        // These mods roll far larger values; a line maps share keeps the sample a map shows.
+        // These mods roll far larger values; a line maps share keeps the variant a map shows.
         if (supporterOnly.Contains(line))
-            line.Sample(statIds[stat], min, max);
+            line.Observe(statIds[stat], min, max);
     }
 }
 Console.WriteLine($"{invitations} MapSupporter mods, {supporterOnly.Count} lines only they have");
@@ -132,7 +131,7 @@ foreach (var entry in ModColorDefaults.For(game).Where(d => !lines.ContainsKey(d
     for (var row = 0; row < mods.RowCount; row++)
         foreach (var (stat, min, max) in layout.Stats(mods, row))
             if (statIds[stat] == entry.Key)
-                line.Sample(entry.Key, min, max);
+                line.Observe(entry.Key, min, max);
 }
 
 var missing = ModColorDefaults.For(game).Select(d => d.Key).Where(k => !lines.ContainsKey(k)).ToList();
@@ -183,7 +182,7 @@ static void WriteCatalog(string path, PoeGame game, List<Line> lines)
     sb.AppendLine($"    public static IReadOnlyList<ModLine> {name} {{ get; }} =");
     sb.AppendLine("    [");
     foreach (var line in lines)
-        sb.AppendLine($"        new({Quote(line.Key)}, {Quote(line.Text)}, {Quote(line.SampleText())}, {Quote(line.Category)}),");
+        sb.AppendLine($"        new({Quote(line.Key)}, {Quote(line.Text)}, {Quote(line.Category)}),");
     sb.AppendLine("    ];");
     sb.AppendLine("}");
     File.WriteAllText(path, sb.ToString().Replace("\r\n", "\n"), new UTF8Encoding(false));
@@ -249,12 +248,12 @@ internal sealed record ModsLayout(PoeGame Game, string TableDir, string StatDesc
 
 internal sealed class Line(StatDescription description, string category)
 {
-    private readonly Dictionary<string, int> _samples = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _values = new(StringComparer.Ordinal);
 
     public string Key => description.Key;
     public string Category => category;
     public List<string> Mods { get; } = [];
-    /// <summary>The same English variant as <see cref="SampleText"/>, with # for every number.</summary>
+    /// <summary>The English variant a map shows for the values mods roll, with # for every number.</summary>
     public string Text
     {
         get
@@ -266,7 +265,7 @@ internal sealed class Line(StatDescription description, string category)
         }
     }
 
-    private List<int?> Values() => description.Stats.Select(s => _samples.TryGetValue(s, out var v) ? v : (int?)null).ToList();
+    private List<int?> Values() => description.Stats.Select(s => _values.TryGetValue(s, out var v) ? v : (int?)null).ToList();
 
     private StatText? Variant()
     {
@@ -274,88 +273,15 @@ internal sealed class Line(StatDescription description, string category)
         return description.English.FirstOrDefault(e => Matches(e, values)) ?? description.English.FirstOrDefault();
     }
 
-    /// <summary>Keeps the value furthest from zero that a mod can roll for <paramref name="stat"/>.</summary>
-    public void Sample(string stat, int min, int max)
+    /// <summary>
+    /// Keeps the value furthest from zero that a mod can roll for <paramref name="stat"/>; it picks the variant
+    /// of <see cref="Text"/>, such as "#% less" over "#% more".
+    /// </summary>
+    public void Observe(string stat, int min, int max)
     {
         var value = Math.Abs(max) >= Math.Abs(min) ? max : min;
-        if (!_samples.TryGetValue(stat, out var current) || Math.Abs(value) > Math.Abs(current))
-            _samples[stat] = value;
-    }
-
-    /// <summary>The English line with sample values, as a tooltip would show it.</summary>
-    public string SampleText()
-    {
-        var values = Values();
-        var variant = Variant();
-        if (variant is null)
-            return Key;
-        var text = Plain(variant.Text);
-        for (var i = 0; i < values.Count; i++)
-        {
-            var value = values[i] is { } v ? Shown(v, i + 1, variant.Handlers) : (double?)null;
-            var plain = value is { } x ? x.ToString("0.##", CultureInfo.InvariantCulture) : "#";
-            var signed = value is { } y ? (y >= 0 ? "+" : "") + y.ToString("0.##", CultureInfo.InvariantCulture) : "+#";
-            text = text.Replace("{" + i + "}", plain).Replace("{" + i + ":+d}", signed).Replace("{" + i + ":d}", plain);
-        }
-        return text;
-    }
-
-    /// <summary>The value as the game prints it after the handlers for stat <paramref name="position"/> (1-based).</summary>
-    private static double Shown(int value, int position, IReadOnlyList<string> handlers)
-    {
-        double shown = value;
-        for (var i = 0; i + 1 < handlers.Count; i++)
-        {
-            if (handlers[i + 1] != position.ToString(CultureInfo.InvariantCulture))
-                continue;
-            // A _0dp, _1dp or _2dp suffix (optionally _if_required) rounds to that many decimals.
-            var name = handlers[i].Replace("_if_required", "", StringComparison.Ordinal);
-            int? decimals = null;
-            foreach (var (suffix, places) in new[] { ("_0dp", 0), ("_1dp", 1), ("_2dp", 2) })
-                if (name.EndsWith(suffix, StringComparison.Ordinal))
-                {
-                    name = name[..^suffix.Length];
-                    decimals = places;
-                }
-            shown = name switch
-            {
-                "negate" => -shown,
-                "double" => shown * 2,
-                "negate_and_double" => -shown * 2,
-                "divide_by_two" => shown / 2,
-                "divide_by_three" => shown / 3,
-                "divide_by_four" => shown / 4,
-                "divide_by_five" => shown / 5,
-                "divide_by_six" => shown / 6,
-                "divide_by_ten" => shown / 10,
-                "divide_by_twelve" => shown / 12,
-                "divide_by_fifteen" => shown / 15,
-                "divide_by_twenty" => shown / 20,
-                "divide_by_twenty_then_double" => Math.Round(shown / 20) * 2,
-                "divide_by_one_hundred" => shown / 100,
-                "divide_by_one_hundred_and_negate" => -shown / 100,
-                "divide_by_one_thousand" => shown / 1000,
-                "multiply_by_four" => shown * 4,
-                "multiply_by_ten" => shown * 10,
-                "multiply_by_one_hundred" => shown * 100,
-                "times_twenty" => shown * 20,
-                "times_one_point_five" => shown * 1.5,
-                "plus_two_hundred" => shown + 200,
-                "30%_of_value" => shown * 0.3,
-                "60%_of_value" => shown * 0.6,
-                "invert_chance" => 100 - shown,
-                "locations_to_metres" => shown / 10,
-                "per_minute_to_per_second" => shown / 60,
-                "permyriad_per_minute_to_%_per_second" => shown / 6000,
-                "milliseconds_to_seconds" => shown / 1000,
-                "milliseconds_to_seconds_halved" => shown / 2000,
-                "deciseconds_to_seconds" => shown / 10,
-                _ => shown,
-            };
-            if (decimals is { } d)
-                shown = Math.Round(shown, d, MidpointRounding.AwayFromZero);
-        }
-        return shown;
+        if (!_values.TryGetValue(stat, out var current) || Math.Abs(value) > Math.Abs(current))
+            _values[stat] = value;
     }
 
     private static bool Matches(StatText text, List<int?> values)

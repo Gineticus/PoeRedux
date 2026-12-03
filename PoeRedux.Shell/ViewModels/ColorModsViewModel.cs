@@ -77,7 +77,6 @@ public sealed partial class ModLineViewModel : ObservableObject
     public ModLine Line { get; }
     public string Key => Line.Key;
     public string Text => Line.Text;
-    public string Sample => Line.Sample;
     public string Category => Line.Category;
 
     private ModLineChoice Choice => _owner.Patch.Choices[Line.Key];
