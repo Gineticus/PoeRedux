@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using LibBundledGGPK3;
 using PoeRedux.Data;
 using PoeRedux.Models;
 using PoeRedux.Patches.ModColors;
 
 // Writes the list of mod lines that Color Mods offers for one game, read from that game's own files:
-// every description line that a map (PoE 1) or waystone (PoE 2) prefix or suffix shows, plus the lines
+// every description line that a map (PoE 1) or waystone (PoE 2) prefix or suffix or a MapSupporter mod (Maven invitations and the like) shows, plus the lines
 // ModColorDefaults names for strongboxes, expeditions and altars. The game file is opened read-only.
 //
 //   dotnet run --project PoeRedux.Tools/ModCatalogGen -- <Content.ggpk or _.index.bin> <poe1|poe2> <output .cs>
@@ -90,6 +91,35 @@ for (var row = 0; row < mods.RowCount; row++)
 }
 Console.WriteLine($"{affixes} affixes, {lines.Count} description lines");
 
+// MapSupporter mods (PoE 1 only): area domain, generation type 3, no spawn weights. Maven invitations are among
+// them, but the game files do not say which item rolls each one, so their lines are sorted like map affix lines.
+var invitations = 0;
+var supporterOnly = new HashSet<Line>();
+for (var row = 0; row < mods.RowCount; row++)
+{
+    if (mods.Int32(row, ModsLayout.Domain) != layout.AreaDomain || mods.Int32(row, ModsLayout.GenerationType) != 3
+        || !mods.String(row, ModsLayout.Id).StartsWith("MapSupporter", StringComparison.Ordinal))
+        continue;
+    invitations++;
+
+    foreach (var (stat, min, max) in layout.Stats(mods, row))
+    {
+        var description = Describe(statIds[stat], chain);
+        if (description is null)
+            continue;
+        if (!lines.TryGetValue(description.Key, out var line))
+        {
+            line = lines[description.Key] = new Line(description, Category(description));
+            supporterOnly.Add(line);
+        }
+        line.Mods.Add(mods.String(row, 0));
+        // These mods roll far larger values; a line maps share keeps the sample a map shows.
+        if (supporterOnly.Contains(line))
+            line.Sample(statIds[stat], min, max);
+    }
+}
+Console.WriteLine($"{invitations} MapSupporter mods, {supporterOnly.Count} lines only they have");
+
 // Lines the defaults name that are not on map affixes: look them up in every file.
 foreach (var entry in ModColorDefaults.For(game).Where(d => !lines.ContainsKey(d.Key)))
 {
@@ -122,9 +152,8 @@ static string Category(StatDescription d)
         || key.Contains("experience", StringComparison.Ordinal) || key.Contains("number_of_", StringComparison.Ordinal)
         || key.Contains("potency", StringComparison.Ordinal) || key.Contains("vaal_vessel", StringComparison.Ordinal))
         return "Rewards";
-    if (key.StartsWith("map_boss", StringComparison.Ordinal) || text.StartsWith("Unique Boss", StringComparison.Ordinal))
-        return "Map boss";
-    if (text.StartsWith("Player", StringComparison.Ordinal) || text.Contains(" Player ", StringComparison.Ordinal))
+    if (Regex.IsMatch(text, @"^(Players?\b|\w+ on players\b|[^,]+, Players\b)", RegexOptions.IgnoreCase)
+        || text.Contains(" Player ", StringComparison.Ordinal) || key.Contains("_players_gain_", StringComparison.Ordinal))
         return "Players";
     if (text.Contains("Monster", StringComparison.Ordinal) || text.StartsWith("Rare", StringComparison.Ordinal)
         || text.StartsWith("Magic", StringComparison.Ordinal))
@@ -134,8 +163,8 @@ static string Category(StatDescription d)
 
 static int CategoryOrder(string category) => category switch
 {
-    "Monsters" => 0, "Players" => 1, "Area" => 2, "Map boss" => 3, "Rewards" => 4,
-    "Strongbox" => 5, "Expedition" => 6, "Altar" => 7, _ => 8,
+    "Monsters" => 0, "Players" => 1, "Area" => 2, "Rewards" => 3,
+    "Strongbox" => 4, "Expedition" => 5, "Altar" => 6, _ => 7,
 };
 
 static void WriteCatalog(string path, PoeGame game, List<Line> lines)
@@ -232,7 +261,7 @@ internal sealed class Line(StatDescription description, string category)
         {
             var text = Plain(Variant()?.Text ?? Key);
             for (var i = 0; i < description.Stats.Count; i++)
-                text = text.Replace("{" + i + "}", "#").Replace("{" + i + ":+d}", "#").Replace("{" + i + ":d}", "#");
+                text = text.Replace("{" + i + "}", "#").Replace("{" + i + ":+d}", "+#").Replace("{" + i + ":d}", "#");
             return text;
         }
     }
@@ -279,19 +308,52 @@ internal sealed class Line(StatDescription description, string category)
         {
             if (handlers[i + 1] != position.ToString(CultureInfo.InvariantCulture))
                 continue;
-            shown = handlers[i] switch
+            // A _0dp, _1dp or _2dp suffix (optionally _if_required) rounds to that many decimals.
+            var name = handlers[i].Replace("_if_required", "", StringComparison.Ordinal);
+            int? decimals = null;
+            foreach (var (suffix, places) in new[] { ("_0dp", 0), ("_1dp", 1), ("_2dp", 2) })
+                if (name.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    name = name[..^suffix.Length];
+                    decimals = places;
+                }
+            shown = name switch
             {
                 "negate" => -shown,
+                "double" => shown * 2,
+                "negate_and_double" => -shown * 2,
+                "divide_by_two" => shown / 2,
+                "divide_by_three" => shown / 3,
+                "divide_by_four" => shown / 4,
+                "divide_by_five" => shown / 5,
+                "divide_by_six" => shown / 6,
+                "divide_by_ten" => shown / 10,
+                "divide_by_twelve" => shown / 12,
+                "divide_by_fifteen" => shown / 15,
+                "divide_by_twenty" => shown / 20,
+                "divide_by_twenty_then_double" => Math.Round(shown / 20) * 2,
                 "divide_by_one_hundred" => shown / 100,
-                "divide_by_ten_0dp" => Math.Round(shown / 10),
-                "divide_by_two_0dp" => Math.Round(shown / 2),
+                "divide_by_one_hundred_and_negate" => -shown / 100,
+                "divide_by_one_thousand" => shown / 1000,
+                "multiply_by_four" => shown * 4,
+                "multiply_by_ten" => shown * 10,
+                "multiply_by_one_hundred" => shown * 100,
+                "times_twenty" => shown * 20,
+                "times_one_point_five" => shown * 1.5,
+                "plus_two_hundred" => shown + 200,
+                "30%_of_value" => shown * 0.3,
+                "60%_of_value" => shown * 0.6,
+                "invert_chance" => 100 - shown,
+                "locations_to_metres" => shown / 10,
                 "per_minute_to_per_second" => shown / 60,
-                "per_minute_to_per_second_0dp" => Math.Round(shown / 60),
+                "permyriad_per_minute_to_%_per_second" => shown / 6000,
                 "milliseconds_to_seconds" => shown / 1000,
-                "milliseconds_to_seconds_0dp" => Math.Round(shown / 1000),
+                "milliseconds_to_seconds_halved" => shown / 2000,
                 "deciseconds_to_seconds" => shown / 10,
                 _ => shown,
             };
+            if (decimals is { } d)
+                shown = Math.Round(shown, d, MidpointRounding.AwayFromZero);
         }
         return shown;
     }
@@ -316,9 +378,15 @@ internal sealed class Line(StatDescription description, string category)
         return true;
     }
 
-    /// <summary>[Keyword|Shown text] becomes Shown text, [Keyword] becomes Keyword, \n becomes a space.</summary>
+    /// <summary>
+    /// [Keyword|Shown text] becomes Shown text, [Keyword] becomes Keyword, &lt;style&gt;{{Text}} becomes Text,
+    /// \n becomes a space, and each unnumbered {} or {:+d} gets the number of the stat it stands for.
+    /// </summary>
     public static string Plain(string text)
     {
+        text = Regex.Replace(text, @"<[a-z_]+>\{\{?([^{}]+)\}\}?", m => m.Groups[1].Value);
+        var next = 0;
+        text = Regex.Replace(text, @"\{(:[^{}]*)?\}", m => "{" + next++ + m.Groups[1].Value + "}");
         var sb = new StringBuilder(text.Length);
         for (var i = 0; i < text.Length; i++)
         {
@@ -334,7 +402,7 @@ internal sealed class Line(StatDescription description, string category)
                 sb.Append(text[i]);
             }
         }
-        return sb.ToString().Replace("\\n", " ");
+        return Regex.Replace(sb.ToString().Replace("\\n", " "), " {2,}", " ");
     }
 }
 
@@ -359,9 +427,9 @@ internal sealed class GameIndex : IDisposable
             var ggpk = new BundledGGPK(stream, false, false);
             return new GameIndex(ggpk.Index, ggpk);
         }
-        // _.index.bin finds its bundles relative to the current directory.
-        Environment.CurrentDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        var index = new LibBundle3.Index(stream, false, false);
+        // _.index.bin finds its bundles in its own folder.
+        var bundles = new LibBundle3.DriveBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var index = new LibBundle3.Index(stream, false, false, bundles);
         return new GameIndex(index, index);
     }
 
