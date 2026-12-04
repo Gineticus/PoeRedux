@@ -3,6 +3,8 @@
              xmlns:vm="using:PoeRedux.ViewModels"
              x:Class="PoeRedux.Views.SwitchesView"
              x:DataType="vm:SwitchesViewModel">
+  <!-- The list can be longer than the panel: it scrolls on its own, with room for the scroll bar. -->
+  <ScrollViewer Padding="0,0,12,0">
   <StackPanel Spacing="6" MaxWidth="520" HorizontalAlignment="Left">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
       <TextBlock Grid.Column="1" Classes="group" Text="{Binding Header}" Margin="0,0,6,0" />
@@ -20,4 +22,5 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
   </StackPanel>
+  </ScrollViewer>
 </UserControl>

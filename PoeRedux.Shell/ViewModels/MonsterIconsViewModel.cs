@@ -47,9 +47,8 @@ public sealed partial class IconChoiceViewModel : ObservableObject
     public string Name => _owner.Patch.IconOf(_switchId) ?? "";
     public Bitmap? Picture => _owner.Find(Name)?.Picture;
     public bool HasPicture => Picture is not null;
-    public string Tooltip => Name;
 
-    private string DefaultName => _switchId == "all" ? MonsterIcons.DefaultMonsterIcon : MonsterIcons.DefaultBossIcon;
+    private string DefaultName => MonsterIcons.DefaultIconOf(_switchId) ?? "";
     public string DefaultLabel => $"Use default ({DefaultName})";
     public bool IsDefault => Name == DefaultName;
 
@@ -60,11 +59,18 @@ public sealed partial class IconChoiceViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Matches), nameof(HasNoMatches))]
     public partial string Search { get; set; } = "";
 
-    public IReadOnlyList<IconCellViewModel> Matches =>
-        _owner.Icons
-            .Where(i => (!i.IsEmpty || i.Name == Name) && (Search.Length == 0 || i.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .Select(i => new IconCellViewModel(i, i.Name == Name))
-            .ToList();
+    public IReadOnlyList<IconCellViewModel> Matches
+    {
+        get
+        {
+            var name = Name;
+            var search = Search.Trim();
+            return _owner.Icons
+                .Where(i => (!i.IsEmpty || i.Name == name) && (search.Length == 0 || i.Name.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                .Select(i => new IconCellViewModel(i, i.Name == name))
+                .ToList();
+        }
+    }
 
     public bool HasNoMatches => _owner.Icons.Count > 0 && Matches.Count == 0;
 
@@ -89,12 +95,28 @@ public sealed partial class IconChoiceViewModel : ObservableObject
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Picture));
         OnPropertyChanged(nameof(HasPicture));
-        OnPropertyChanged(nameof(Tooltip));
         OnPropertyChanged(nameof(IsDefault));
         OnPropertyChanged(nameof(Note));
         OnPropertyChanged(nameof(Matches));
         OnPropertyChanged(nameof(HasNoMatches));
     }
+}
+
+/// <summary>A heading of Monster Icons and the switches under it; every heading but the monsters' starts folded.</summary>
+public sealed partial class IconSectionViewModel(string title, IReadOnlyList<SwitchItemViewModel> switches, bool isOpen) : ObservableObject
+{
+    public string Title { get; } = title;
+    public IReadOnlyList<SwitchItemViewModel> Switches { get; } = switches;
+
+    /// <summary>The monsters' heading is a plain list; the others fold.</summary>
+    public bool IsFoldable { get; } = !isOpen;
+
+    [ObservableProperty] public partial bool IsOpen { get; set; } = isOpen;
+
+    /// <summary>How many of the heading's switches are on, shown next to a folded heading.</summary>
+    public string Count => $"{Switches.Count(s => s.IsOn)} of {Switches.Count}";
+
+    public void Refresh() => OnPropertyChanged(nameof(Count));
 }
 
 /// <summary>Monster Icons: its switches, and an icon picker for the switches that show an icon.</summary>
@@ -108,21 +130,35 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
     {
         Patch = patch;
         _gamePath = gamePath;
-        Switches = patch.Switches.Select(s => new SwitchItemViewModel(s, patch, NotifyChanged)
+        Switches = patch.Switches.Select(s => new SwitchItemViewModel(s, patch, SwitchChanged)
         {
             Icon = patch.IconOf(s.Id) is null ? null : new IconChoiceViewModel(this, s.Id, s.Name),
         }).ToList();
+        Sections = Switches
+            .GroupBy(s => patch.SectionOf(s.Id))
+            .Select(g => new IconSectionViewModel(g.Key, g.ToList(), isOpen: g.Key == MonsterIcons.MonstersSection))
+            .ToList();
     }
 
     public new MonsterIcons Patch { get; }
     public string Header => Patch.SwitchHeader;
     public IReadOnlyList<SwitchItemViewModel> Switches { get; }
+
+    /// <summary>The switches under their headings: monsters first and open, then each kind of object.</summary>
+    public IReadOnlyList<IconSectionViewModel> Sections { get; }
+
+    private void SwitchChanged()
+    {
+        foreach (var section in Sections)
+            section.Refresh();
+        NotifyChanged();
+    }
     public override string Summary => $"{Patch.OnSwitches.Count()} of {Patch.Switches.Count}";
 
     /// <summary>Every icon of the game file, empty until <see cref="LoadIconsAsync"/> has read them.</summary>
     public IReadOnlyList<IconViewModel> Icons { get; private set; } = [];
 
-    [ObservableProperty] public partial bool IsLoadingIcons { get; set; }
+    private bool _loadingIcons;
     [ObservableProperty] public partial string? IconsNote { get; set; } = "Choose the game file to see the icons.";
 
     internal IconViewModel? Find(string name) => _byName.GetValueOrDefault(name);
@@ -133,6 +169,8 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
     {
         foreach (var s in Switches)
             s.Refresh();
+        foreach (var section in Sections)
+            section.Refresh();
     }
 
     /// <summary>Reads the icons and their pictures from the selected game file, once per file.</summary>
@@ -145,10 +183,10 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
             RefreshChoices();
             return;
         }
-        if (path == _loadedFor || IsLoadingIcons)
+        if (path == _loadedFor || _loadingIcons)
             return;
 
-        IsLoadingIcons = true;
+        _loadingIcons = true;
         IconsNote = "Reading icons from the game file…";
         RefreshChoices();
         try
@@ -167,7 +205,7 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
         }
         finally
         {
-            IsLoadingIcons = false;
+            _loadingIcons = false;
             RefreshChoices();
         }
     }

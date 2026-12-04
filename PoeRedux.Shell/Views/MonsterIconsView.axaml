@@ -35,6 +35,79 @@
     </Style>
   </UserControl.Styles>
 
+  <UserControl.Resources>
+    <!-- One switch row: name, icon picker, toggle. -->
+    <DataTemplate x:Key="SwitchRow" x:DataType="vm:SwitchItemViewModel">
+      <Border Padding="0,6" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" MinWidth="60" SharedSizeGroup="IconColumn" />
+            <ColumnDefinition Width="Auto" SharedSizeGroup="ToggleColumn" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+          <ContentControl Grid.Column="1" Content="{Binding Icon}" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:IconChoiceViewModel">
+                <Button Classes="outline iconpick" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
+                  <Panel>
+                    <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" Classes="small" MaxWidth="180"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+                  </Panel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight">
+                      <StackPanel Spacing="10" Width="404">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Title}" Classes="heading" VerticalAlignment="Center" />
+                          <Button Grid.Column="1" Classes="text" Content="{Binding DefaultLabel}"
+                                  Command="{Binding UseDefaultCommand}" IsEnabled="{Binding !IsDefault}" />
+                        </Grid>
+                        <TextBox Text="{Binding Search}" PlaceholderText="Search icons by name" />
+                        <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="muted" Text="No icon names match." IsVisible="{Binding HasNoMatches}" />
+                        <ScrollViewer MaxHeight="300" Padding="0,0,10,0">
+                          <ItemsControl ItemsSource="{Binding Matches}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <WrapPanel />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:IconCellViewModel">
+                                <Button Classes="iconcell" Classes.selected="{Binding IsSelected}"
+                                        ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                                        Command="{Binding $parent[ItemsControl].((vm:IconChoiceViewModel)DataContext).PickCommand}"
+                                        CommandParameter="{Binding}">
+                                  <Panel>
+                                    <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
+                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                    <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" FontSize="9"
+                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                  </Panel>
+                                </Button>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Classes="secondary" Text="{Binding Name, StringFormat='In use: {0}'}" />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- The list can be longer than the panel: it scrolls on its own, with room for the scroll bar. -->
+  <ScrollViewer Padding="0,0,12,0">
   <StackPanel Spacing="6" MaxWidth="560" HorizontalAlignment="Left" Grid.IsSharedSizeScope="True">
     <Grid Margin="0,0,0,4">
       <Grid.ColumnDefinitions>
@@ -45,76 +118,30 @@
       <TextBlock Grid.Column="1" Classes="group" Text="Icon" HorizontalAlignment="Center" />
       <TextBlock Grid.Column="2" Classes="group" Text="{Binding Header}" Margin="0,0,6,0" />
     </Grid>
-    <ItemsControl ItemsSource="{Binding Switches}">
+    <ItemsControl ItemsSource="{Binding Sections}">
       <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:SwitchItemViewModel">
-          <Border Padding="0,6" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" MinWidth="60" SharedSizeGroup="IconColumn" />
-                <ColumnDefinition Width="Auto" SharedSizeGroup="ToggleColumn" />
-              </Grid.ColumnDefinitions>
-              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
-              <ContentControl Grid.Column="1" Content="{Binding Icon}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ContentControl.ContentTemplate>
-                  <DataTemplate x:DataType="vm:IconChoiceViewModel">
-                    <Button Classes="outline iconpick" ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding Title}">
-                      <Panel>
-                        <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" Classes="small" MaxWidth="180"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
-                      </Panel>
-                      <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                          <StackPanel Spacing="10" Width="404">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <TextBlock Text="{Binding Title}" Classes="heading" VerticalAlignment="Center" />
-                              <Button Grid.Column="1" Classes="text" Content="{Binding DefaultLabel}"
-                                      Command="{Binding UseDefaultCommand}" IsEnabled="{Binding !IsDefault}" />
-                            </Grid>
-                            <TextBox Text="{Binding Search}" PlaceholderText="Search icons by name" />
-                            <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap"
-                                       IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                            <TextBlock Classes="muted" Text="No icon names match." IsVisible="{Binding HasNoMatches}" />
-                            <ScrollViewer MaxHeight="300" Padding="0,0,10,0">
-                              <ItemsControl ItemsSource="{Binding Matches}">
-                                <ItemsControl.ItemsPanel>
-                                  <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                  </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="vm:IconCellViewModel">
-                                    <Button Classes="iconcell" Classes.selected="{Binding IsSelected}"
-                                            ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
-                                            Command="{Binding $parent[ItemsControl].((vm:IconChoiceViewModel)DataContext).PickCommand}"
-                                            CommandParameter="{Binding}">
-                                      <Panel>
-                                        <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
-                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                        <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" FontSize="9"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                      </Panel>
-                                    </Button>
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                            </ScrollViewer>
-                            <TextBlock Classes="secondary" Text="{Binding Name, StringFormat='In use: {0}'}" />
-                          </StackPanel>
-                        </Flyout>
-                      </Button.Flyout>
-                    </Button>
-                  </DataTemplate>
-                </ContentControl.ContentTemplate>
-              </ContentControl>
-              <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" />
-            </Grid>
-          </Border>
+        <DataTemplate x:DataType="vm:IconSectionViewModel">
+          <StackPanel Margin="0,4,0,0">
+            <!-- Monsters: a plain list under its heading. -->
+            <StackPanel IsVisible="{Binding !IsFoldable}">
+              <TextBlock Classes="group" Text="{Binding Title}" Margin="0,6,0,2" />
+              <ItemsControl ItemsSource="{Binding Switches}" ItemTemplate="{StaticResource SwitchRow}" />
+            </StackPanel>
+            <!-- Each kind of object folds, with how many of its switches are on. -->
+            <Expander IsVisible="{Binding IsFoldable}" IsExpanded="{Binding IsOpen}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch" Padding="0" Margin="0,2">
+              <Expander.Header>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Count}" VerticalAlignment="Center" />
+                </Grid>
+              </Expander.Header>
+              <ItemsControl ItemsSource="{Binding Switches}" ItemTemplate="{StaticResource SwitchRow}" />
+            </Expander>
+          </StackPanel>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
   </StackPanel>
+  </ScrollViewer>
 </UserControl>
