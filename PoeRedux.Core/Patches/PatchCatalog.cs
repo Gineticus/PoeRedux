@@ -6,8 +6,7 @@ public static class PatchCatalog
 {
     /// <summary>
     /// The patches offered for <paramref name="game"/>, in list order. A patch is offered only when its target
-    /// files exist in that game: Corpses needs anchors that PoE 2's monster.ot does not have, and Atlas Fog's
-    /// shader graph exists only in PoE 2.
+    /// files exist in that game: Atlas Fog's shader graph exists only in PoE 2.
     /// </summary>
     public static List<IPatch> Create(PoeGame game)
     {
@@ -30,11 +29,7 @@ public static class PatchCatalog
             new Particles(),
             new Effects(),
             new Mtx(),
-        ]);
-        if (game == PoeGame.PoE1)
-            patches.Add(new Corpse());
-        patches.AddRange(
-        [
+            new Corpse(),
             new Delirium(),
             new LoadingScreen(),
             new BlackScreen(),

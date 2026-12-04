@@ -116,11 +116,39 @@ public class PatchTests
     }
 
     [Fact]
+    public void Corpses_FindTheBlocksOfBothGames()
+    {
+        const string OnDeath = "{ DisableRendering(); }";
+        const string Revive = "\ton_start_Revive = {RemoveEffects(); EnableRendering();}\r\n}";
+        // As PoE 1 writes them (18 Nov 2026), and as PoE 2 does (4 Dec 2026), with client { } blocks that must stay.
+        var poe1 = string.Join("\r\n", "Life", "{", "}", "", "Actor", "{", "\tbasic_action = \"Move\"",
+            "\tslow_animations_go_to_idle = true", "}", "", "client", "{", "\tLife", "\t{", "\t}", "}", "");
+        var poe2 = string.Join("\r\n", "Buffs {}", "", "Life {}", "", "Animated {}", "", "Actor", "{",
+            "\tbasic_action = \"Move\"", "\tslow_animations_go_to_idle = false", "}", "", "Monster {}", "", "client", "{",
+            "\tLife {}", "}", "");
+
+        var edited1 = Corpse.Edit(poe1, OnDeath);
+        Assert.NotNull(edited1);
+        Assert.StartsWith("Life\r\n{\r\n\ton_spawned_dead = {RemoveEffects(); DisableRendering();}\r\n\ton_death = " + OnDeath + "\r\n}\r\n", edited1);
+        Assert.Contains("\tslow_animations_go_to_idle = true\r\n" + Revive, edited1);
+        Assert.Contains("\tLife\r\n\t{\r\n\t}", edited1); // the client's own block stays empty
+
+        var edited2 = Corpse.Edit(poe2, OnDeath);
+        Assert.NotNull(edited2);
+        Assert.Contains("\r\nLife\r\n{\r\n\ton_spawned_dead = {RemoveEffects(); DisableRendering();}\r\n", edited2);
+        Assert.Contains("\tslow_animations_go_to_idle = false\r\n" + Revive + "\r\n\r\nMonster {}", edited2);
+        Assert.Contains("\tLife {}", edited2);
+
+        Assert.Null(Corpse.Edit(edited2!, OnDeath)); // Life is no longer empty
+        Assert.Null(Corpse.Edit("Life {}\r\n", OnDeath)); // no Actor block
+    }
+
+    [Fact]
     public void MonsterFilePatches_SayWhenTheirTextIsGone()
     {
         const string Path = "metadata/monsters/monster.ot";
         var shipped = string.Join("\r\n", "version 2", "Stats", "{", "\titem_drop_slots = 1", "}", "Life", "{", "}",
-            "Animated", "{", "\tslow_animations_go_to_idle = true", "}", "");
+            "Actor", "{", "\tslow_animations_go_to_idle = true", "}", "");
         var updated = string.Join("\r\n", "version 2", "Stats", "{", "}", "Animated", "{", "}", "");
 
         using (var game = new SyntheticGame(new Dictionary<string, byte[]> { [Path] = SyntheticGame.Utf16(shipped) }))
