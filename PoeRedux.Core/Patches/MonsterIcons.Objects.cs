@@ -151,7 +151,6 @@ public sealed partial class MonsterIcons
                 _notes.Add($"{item.Id}: none of its files, nothing changed");
                 continue;
             }
-            _notes.Add($"{item.Id}: {icon} on {files.Count} object types");
             var ends = item.Ends ?? [];
             var endsElsewhere = item.EndFiles is not null;
             if (item.BaseLooks is not null)

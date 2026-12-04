@@ -239,10 +239,7 @@ public partial class MainWindowViewModel : ObservableObject
             foreach (var note in patches.OfType<MonsterIcons>().SelectMany(p => p.Notes))
                 log.Line("monster-icons: " + note);
 
-            var foundNothing = result.PatchesWithoutFiles
-                .Concat(patches.OfType<ColorMods>().Where(c => c.ModsFound == 0 && c.Choices.Values.Any(v => v.Enabled)))
-                .Distinct()
-                .ToList();
+            var foundNothing = result.PatchesThatFoundNothing;
             var applied = patches.Count - foundNothing.Count;
             var text = applied == patches.Count
                 ? $"Applied {Patches(applied)}: {Files(result.FilesWritten)} changed in the game."

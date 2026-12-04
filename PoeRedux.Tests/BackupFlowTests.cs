@@ -163,7 +163,7 @@ public class BackupFlowTests
 
         var result = Apply(game, camera);
 
-        Assert.Equal([camera], result.PatchesWithoutFiles);
+        Assert.Equal([camera], result.PatchesThatFoundNothing);
         Assert.Equal(0, result.FilesWritten);
     }
 }

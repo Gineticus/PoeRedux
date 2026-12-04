@@ -191,7 +191,9 @@ public class MonsterIconsTests
         var icons = AllOn(PoeGame.PoE1);
         var first = Apply(icons, new MonsterHP());
         Assert.Equal(9, first.FilesWritten); // monster.ot, three boss bases, character.ot and four tracker types
-        Assert.Contains("bosses: a Stats block in bosslifebar.ot keeps every monster's component order", icons.Notes);
+        // Only warnings: here, about the league objects and icons this small game lacks.
+        Assert.All(icons.Notes, note => Assert.True(
+            note.StartsWith("no minimap icon ", StringComparison.Ordinal) || note.EndsWith(", nothing changed", StringComparison.Ordinal), note));
 
         var files = game.ReadAll();
         string Text(string path) => SyntheticGame.Text(files[path]);
@@ -238,7 +240,7 @@ public class MonsterIconsTests
         // Applying again reads the patched files and changes nothing.
         var again = AllOn(PoeGame.PoE1);
         Assert.Equal(0, Apply(again, new MonsterHP()).FilesWritten);
-        Assert.Contains("bosses: a Stats block in bosslifebar.ot keeps every monster's component order", again.Notes);
+        Assert.Equal(icons.Notes, again.Notes);
 
         var restored = Apply(new MonsterHP());
         Assert.Equal(8, restored.FilesRestored); // monster.ot is written again with the life lines only
@@ -333,8 +335,8 @@ public class MonsterIconsTests
         Assert.DoesNotContain("poeredux_tracker_1", character);
         Assert.Contains("poeredux_tracker_8", character);
         Assert.Contains("\tset_monster_minimap_icon = 4\r\n}", SyntheticGame.Text(files["metadata/monsters/bossbase.ot"]));
-        Assert.Contains("monsters by rarity: magic LootFilterSmallBlueCircle, rare Stash, unique BlightBoss", icons.Notes);
         Assert.Contains("no minimap icon NoSuchIcon, BlightBoss used", icons.Notes);
+        Assert.DoesNotContain(icons.Notes, note => note.StartsWith("monsters by rarity", StringComparison.Ordinal)); // went as set
         Assert.DoesNotContain("poeredux_icon_far", SyntheticGame.Text(files[MonsterIcons.MonsterFile]));
         Assert.Contains("\t\t\tenemy.poeredux_icon.Delete();\r\n", SyntheticGame.Text(files[TrackerFile(2)]));
     }
@@ -345,7 +347,6 @@ public class MonsterIconsTests
         using var game = new SyntheticGame(Poe1Files());
         var icons = Only(PoeGame.PoE1, "rare", "distant");
         game.Use(index => PatchRunner.Run(index, [icons], PoeGame.PoE1));
-        Assert.Contains("monsters by rarity: rare LootFilterMediumOrangeCircle; distant ExpeditionRegularMonster", icons.Notes);
 
         var files = game.ReadAll();
         string Text(string path) => SyntheticGame.Text(files[path]);
@@ -473,8 +474,7 @@ public class MonsterIconsTests
 
         var icons = Only(PoeGame.PoE1, "breach", "beast_farric_tiger_alpha");
         game.Use(index => PatchRunner.Run(index, [icons], PoeGame.PoE1));
-        Assert.Contains("breach: RewardChestBreach on 1 object types", icons.Notes);
-        Assert.Contains("beast_farric_tiger_alpha: BlightBoss on 1 object types", icons.Notes); // tigerrarestandalone.ot is not in this game
+        Assert.Empty(icons.Notes); // tigerrarestandalone.ot is not in this game, but the beast's other file is
 
         var after = game.ReadAll();
         string Text(string path) => SyntheticGame.Text(after[path]);

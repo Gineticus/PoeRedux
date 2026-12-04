@@ -120,7 +120,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// <summary>The game this patch was made for; the icon list comes from its tables.</summary>
     public PoeGame Game => game;
 
-    /// <summary>What the last <see cref="Collect"/> found and decided, for the run log.</summary>
+    /// <summary>What the last <see cref="Collect"/> could not do as set, for the run log; empty when all went as set.</summary>
     public IReadOnlyList<string> Notes => _notes;
 
     /// <summary>The icon a switch shows (an Id of the MinimapIcons table), or null for a switch without one.</summary>
@@ -263,9 +263,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
                 _notes.Add($"monsters by rarity: no {missing}, nothing changed");
             else
             {
-                _notes.Add("monsters by rarity: "
-                           + string.Join(", ", trackers.Where(r => rarityIcons[r] is not null).Select(r => $"{Rarities[r]} {rarityIcons[r]}"))
-                           + (farIcon is null ? "" : $"; distant {farIcon}"));
                 var monsterScript = MonsterScript(markerType, farIcon, beastStats);
                 plan.Add(GameTree.FindFile(root, MonsterFile)!, Utf16.Edit(text => AddClientScript(text, monsterScript)));
                 monsterScriptAdded = true;
@@ -283,7 +280,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         {
             // set_ replaces the inherited value instead of adding to it (the game writes 3729 such lines in PoE 1).
             var line = $"set_monster_minimap_icon = {iconRows[bossIcon] + 1}";
-            _notes.Add($"bosses: {line} ({bossIcon})");
             foreach (var path in game == PoeGame.PoE2 ? Poe2BossBases : Poe1BossBases)
             {
                 if (GameTree.FindFile(root, path) is { } file)
@@ -292,9 +288,8 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
             if (game == PoeGame.PoE1 && GameTree.FindFile(root, LifeBarFile) is { } lifeBar)
             {
                 var blockKeepsOrder = LifeBarBlockKeepsOrder(root);
-                _notes.Add(blockKeepsOrder
-                    ? "bosses: a Stats block in bosslifebar.ot keeps every monster's component order"
-                    : "bosses: bosslifebar.ot left as it is, a Stats block there would change a monster's component order");
+                if (!blockKeepsOrder)
+                    _notes.Add("bosses: bosslifebar.ot left as it is, a Stats block there would change a monster's component order");
                 plan.Add(lifeBar, Utf16.Edit(text =>
                     text.Contains(Marker, StringComparison.Ordinal) ? null
                     : AddStat(text, line) ?? (blockKeepsOrder ? AddStatsBlock(text, line) : null)));

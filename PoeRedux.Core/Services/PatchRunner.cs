@@ -24,9 +24,12 @@ public readonly record struct PatchProgress(PatchStage Stage, int Done, int Tota
 /// Files an earlier apply changed that the game has replaced since, for example in an update. Their old
 /// originals were dropped; a selected patch changed them again from the new version.
 /// </param>
-/// <param name="PatchesWithoutFiles">Selected patches that found no game files to work on.</param>
+/// <param name="PatchesThatFoundNothing">
+/// Selected patches that found nothing to change: no game files to work on, or none of the text they look for in them.
+/// Either the other game is selected, or a game update moved, renamed or rewrote the files.
+/// </param>
 public sealed record PatchResult(int FilesChecked, int FilesWritten, int FilesRestored, int FilesBackedUp,
-    int FilesReplacedByGame, IReadOnlyList<IPatch> PatchesWithoutFiles);
+    int FilesReplacedByGame, IReadOnlyList<IPatch> PatchesThatFoundNothing);
 
 /// <summary>
 /// Makes the game files match the selected patches in one pass over the index.
@@ -96,15 +99,14 @@ public static class PatchRunner
         var plan = new PatchPlan();
         // Restoring alone needs no tree: files are found by path hash, and the index may be opened without paths.
         var root = patches.Count > 0 ? index.BuildTree(true) : null;
-        var withoutFiles = new List<IPatch>();
-        foreach (var patch in patches)
+        for (var i = 0; i < patches.Count; i++)
         {
-            var before = plan.TransformCount;
-            patch.Collect(root!, plan);
-            // Either the other game is selected, or a game update moved or renamed the files.
-            if (plan.TransformCount == before)
-                withoutFiles.Add(patch);
+            plan.Patch = i;
+            patches[i].Collect(root!, plan);
         }
+        // Set while the files are patched, for each patch that changed one; transforms work on the originals, so a
+        // patch that changes nothing found nothing to change.
+        var changed = new bool[patches.Count];
 
         var store = BackupStore.Open(game);
         try
@@ -117,7 +119,7 @@ public static class PatchRunner
                     work.Add(new Work(path, record, null));
             }
 
-            ReadAndDecide(work, store, progress);
+            ReadAndDecide(work, store, changed, progress);
 
             var toWrite = work.Where(w => w.Outcome is Outcome.Write or Outcome.Restore).ToList();
             using var session = store.BeginSession();
@@ -157,7 +159,7 @@ public static class PatchRunner
                 FilesRestored: work.Count(w => w.Outcome == Outcome.Restore),
                 FilesBackedUp: work.Count(w => w.NewOriginal is not null),
                 FilesReplacedByGame: work.Count(w => w.Stale),
-                PatchesWithoutFiles: withoutFiles);
+                PatchesThatFoundNothing: patches.Where((_, i) => !changed[i]).ToList());
         }
         finally
         {
@@ -192,7 +194,7 @@ public static class PatchRunner
     /// Decides what happens to one file, given its current bytes. Runs on worker threads and only changes
     /// <paramref name="item"/>; reading originals from the backup is thread-safe.
     /// </summary>
-    private static void Decide(Work item, byte[] current, BackupStore store)
+    private static void Decide(Work item, byte[] current, BackupStore store, bool[] changed)
     {
         var path = item.Path;
         var entry = store.Find(path);
@@ -238,7 +240,7 @@ public static class PatchRunner
             entry = null;
         }
 
-        var result = item.Planned?.Apply(source) ?? source;
+        var result = item.Planned?.Apply(source, changed) ?? source;
         if (result.AsSpan().SequenceEqual(current))
         {
             item.Outcome = Outcome.Unchanged;
@@ -260,13 +262,13 @@ public static class PatchRunner
             item.NewOriginal = current;
     }
 
-    private static void ReadAndDecide(List<Work> work, BackupStore store, IProgress<PatchProgress>? progress)
+    private static void ReadAndDecide(List<Work> work, BackupStore store, bool[] changed, IProgress<PatchProgress>? progress)
     {
         var done = 0;
         progress?.Report(new(PatchStage.Patching, 0, work.Count));
         ReadFiles(work.Select(w => w.Record).ToList(), (i, current) =>
         {
-            Decide(work[i], current, store);
+            Decide(work[i], current, store, changed);
             var count = Interlocked.Increment(ref done);
             if (count % ProgressStep == 0 || count == work.Count)
                 progress?.Report(new(PatchStage.Patching, count, work.Count));

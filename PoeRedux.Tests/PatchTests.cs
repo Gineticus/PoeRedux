@@ -116,6 +116,50 @@ public class PatchTests
     }
 
     [Fact]
+    public void MonsterFilePatches_SayWhenTheirTextIsGone()
+    {
+        const string Path = "metadata/monsters/monster.ot";
+        var shipped = string.Join("\r\n", "version 2", "Stats", "{", "\titem_drop_slots = 1", "}", "Life", "{", "}",
+            "Animated", "{", "\tslow_animations_go_to_idle = true", "}", "");
+        var updated = string.Join("\r\n", "version 2", "Stats", "{", "}", "Animated", "{", "}", "");
+
+        using (var game = new SyntheticGame(new Dictionary<string, byte[]> { [Path] = SyntheticGame.Utf16(shipped) }))
+        {
+            Corpse corpse = new();
+            MonsterHP bars = new();
+            var result = game.Use(index => PatchRunner.Run(index, [corpse, bars], PoeGame.PoE1));
+            Assert.Empty(result.PatchesThatFoundNothing);
+            var text = SyntheticGame.Text(game.ReadAll()[Path]);
+            Assert.Contains("\ton_start_Revive = {RemoveEffects(); EnableRendering();}", text);
+            Assert.Contains("\tbase_maximum_life = 1", text);
+        }
+
+        using (var game = new SyntheticGame(new Dictionary<string, byte[]> { [Path] = SyntheticGame.Utf16(updated) }))
+        {
+            Corpse corpse = new();
+            MonsterHP bars = new();
+            var result = game.Use(index => PatchRunner.Run(index, [corpse, bars], PoeGame.PoE1));
+            Assert.Equal([corpse, bars], result.PatchesThatFoundNothing); // the file is there, its text is not
+            Assert.Equal(0, result.FilesWritten);
+        }
+    }
+
+    [Fact]
+    public void Delirium_WritesGameLineEnds_AndOnlyChangedObjects()
+    {
+        var fog = string.Join("\r\n", "version 3", "extends \"Metadata/FmtParent\"", "", "client", "{",
+            "\tAnimatedRender", "\t{", "\t\tanimation = \"fog\"", "\t}", "}");
+        var stripped = Delirium.Edit(fog);
+        Assert.NotNull(stripped);
+        Assert.DoesNotContain("fog\"", stripped);
+        Assert.Contains("\t\tcannot_be_disabled = true", stripped);
+        Assert.DoesNotContain("\n", stripped.Replace("\r\n", ""));
+
+        Assert.Null(Delirium.Edit(stripped)); // already stripped
+        Assert.Null(Delirium.Edit("version 3\r\nabstract")); // no parent this patch knows
+    }
+
+    [Fact]
     public void EffectSweeps_EmptyTheirFiles_AndLeaveShopEffectsToTheirOwnPatch()
     {
         string Ao = string.Join("\r\n", "version 3", "extends \"Metadata/Parent\"", "", "client", "{",
@@ -215,13 +259,13 @@ public class PatchTests
         mods.Choices["map_monsters_damage_+%"] = new ModLineChoice(true, ModColorDefaults.Dangerous);
         mods.Choices["map_monsters_life_+%"] = new ModLineChoice(false, ModColorDefaults.Annoying);
 
-        game.Use(index => PatchRunner.Run(index, [mods], PoeGame.PoE1));
+        var result = game.Use(index => PatchRunner.Run(index, [mods], PoeGame.PoE1));
+        Assert.Empty(result.PatchesThatFoundNothing);
 
         var text = SyntheticGame.Text(game.ReadAll()["metadata/statdescriptions/map_stat_descriptions.csd"]);
         Assert.Contains("\"<rgb(209,46,46)>{{{0}% increased Monster Damage}}\"", text);
         Assert.Contains("\"<rgb(209,46,46)>{{{0}% erhoeht}}\"", text);
         Assert.Contains("\"{0}% more Monster Life\"", text);
-        Assert.Equal(1, mods.ModsFound);
     }
 
     [Fact]

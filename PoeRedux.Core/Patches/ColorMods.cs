@@ -17,7 +17,6 @@ public class ColorMods : IPatch, IPatchSettings
 
     private readonly string _directory;
     private readonly Dictionary<string, ModColorDefault> _defaults;
-    private int _modsFound;
 
     public ColorMods(PoeGame game)
     {
@@ -43,18 +42,11 @@ public class ColorMods : IPatch, IPatchSettings
     /// <summary>Choice for every line in <see cref="Lines"/>, by key.</summary>
     public Dictionary<string, ModLineChoice> Choices { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Description blocks of chosen lines that the last apply found in the game files.
-    /// Zero means the game no longer has these mods where this patch looks for them.
-    /// </summary>
-    public int ModsFound => _modsFound;
-
     public ModLineChoice DefaultChoice(string key) =>
         _defaults.TryGetValue(key, out var d) ? new ModLineChoice(true, d.Group) : new ModLineChoice(false, ModColorDefaults.Neutral);
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
-        _modsFound = 0;
         var colors = Groups.ToDictionary(g => g.Id, g => g.Color.Markup, StringComparer.Ordinal);
         var chosen = Choices
             .Where(c => colors.ContainsKey(c.Value.Group))
@@ -78,7 +70,7 @@ public class ColorMods : IPatch, IPatchSettings
     // A "description" line starts a block. The next line lists its stats, and the first one decides the color.
     // Then, for each language, a line with a count n is followed by n lines of text, which get the color.
     // A null color means the line is chosen but off: color written by an earlier apply is taken off.
-    private string Recolor(string text, Dictionary<string, string?> colors)
+    private static string Recolor(string text, Dictionary<string, string?> colors)
     {
         string[] lines = text.Split("\r\n");
         var state = ReadState.SeekingDescription;
@@ -100,11 +92,7 @@ public class ColorMods : IPatch, IPatchSettings
                 case ReadState.ReadingStatName:
                     string[] words = line.Split(' ');
                     if (words.Length >= 2 && colors.TryGetValue(words[1], out color))
-                    {
-                        if (color is not null)
-                            Interlocked.Increment(ref _modsFound); // files are patched in parallel
                         state = ReadState.ReadingLineCount;
-                    }
                     else
                     {
                         state = ReadState.SeekingDescription;
