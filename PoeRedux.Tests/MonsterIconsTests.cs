@@ -32,6 +32,12 @@ public class MonsterIconsTests
     private static readonly string[] Poe1Objects = [.. MonsterIcons.ObjectItems.Select(o => o.Id)];
     private static readonly string[] Poe2Objects = [.. MonsterIcons.ObjectItems.Where(o => o.InPoe2).Select(o => o.Id)];
 
+    /// <summary>The switches that start off: the distant monsters and the Bestiary beasts (PoE 1 only).</summary>
+    private static readonly string[] Poe1OffByDefault =
+        ["distant", .. MonsterIcons.ObjectItems.Where(o => o.Kind == MonsterIcons.ObjectKind.Beast).Select(o => o.Id)];
+
+    private static void AssertOff(MonsterIcons icons, params string[] ids) => Assert.Equal(ids.Order(), icons.Off.Order());
+
     private static string TrackerFile(int rarity) => OtFile.Key(MonsterIcons.TrackerTypes[rarity]) + ".ot";
 
     private static string Boss(params string[] parents) =>
@@ -85,6 +91,7 @@ public class MonsterIconsTests
     private static MonsterIcons Only(PoeGame game, params string[] ids)
     {
         var icons = new MonsterIcons(game);
+        icons.Off.Clear();
         foreach (var s in icons.Switches.Where(s => !ids.Contains(s.Id)))
             icons.Off.Add(s.Id);
         return icons;
@@ -141,12 +148,13 @@ public class MonsterIconsTests
     }
 
     [Fact]
-    public void Switches_DependOnTheGame_AndAllStartOn()
+    public void Switches_DependOnTheGame_AndStartOnButDistantAndBeasts()
     {
         var poe1 = new MonsterIcons(PoeGame.PoE1);
         Assert.Equal(["distant", "normal", "magic", "rare", "unique", "bosses", .. Poe1Objects], poe1.Switches.Select(s => s.Id));
-        Assert.Empty(poe1.Off);
+        AssertOff(poe1, Poe1OffByDefault);
         Assert.Equal(["distant", "normal", "magic", "rare", "unique", "bosses", .. Poe2Objects], new MonsterIcons(PoeGame.PoE2).Switches.Select(s => s.Id));
+        AssertOff(new MonsterIcons(PoeGame.PoE2), "distant");
         Assert.Equal("Shown", poe1.SwitchHeader);
         Assert.Equal("Removed", new Light().SwitchHeader);
     }
@@ -164,13 +172,13 @@ public class MonsterIconsTests
 
         var loaded = new MonsterIcons(PoeGame.PoE1);
         loaded.LoadSettings(saved);
-        Assert.Equal(["rare", "bosses"], loaded.Off);
+        AssertOff(loaded, [.. Poe1OffByDefault, "rare", "bosses"]);
 
         // Unknown ids are ignored.
         loaded.LoadSettings(new JsonObject { ["off"] = new JsonArray("rare", "nonsense") });
-        Assert.Equal(["rare"], loaded.Off);
+        AssertOff(loaded, [.. Poe1OffByDefault, "rare"]);
         loaded.ResetSettings();
-        Assert.Empty(loaded.Off);
+        AssertOff(loaded, Poe1OffByDefault);
     }
 
     [Fact]
@@ -289,10 +297,10 @@ public class MonsterIconsTests
         loaded.LoadSettings(new JsonObject { ["off"] = new JsonArray("magic"), ["magicIcon"] = "Stash", ["bossIcon"] = 5 });
         Assert.Equal("Stash", loaded.IconOf("magic"));
         Assert.Equal("BlightBoss", loaded.IconOf("bosses"));
-        Assert.Equal(["magic"], loaded.Off);
+        AssertOff(loaded, "distant", "magic");
         loaded.ResetSettings();
         Assert.Equal("LootFilterSmallBlueCircle", loaded.IconOf("magic"));
-        Assert.Empty(loaded.Off);
+        AssertOff(loaded, "distant");
     }
 
     [Fact]
@@ -300,7 +308,7 @@ public class MonsterIconsTests
     {
         var loaded = new MonsterIcons(PoeGame.PoE1);
         loaded.LoadSettings(new JsonObject { ["on"] = new JsonArray("all"), ["monsterIcon"] = "Stash", ["uniqueIcon"] = "BlightBoss" });
-        Assert.Empty(loaded.Off);
+        AssertOff(loaded, Poe1OffByDefault);
         Assert.Equal(["Stash", "Stash", "Stash", "BlightBoss"], MonsterIcons.Rarities.Select(r => loaded.IconOf(r)));
         Assert.DoesNotContain("all", loaded.SaveSettings()!.ToJsonString());
     }

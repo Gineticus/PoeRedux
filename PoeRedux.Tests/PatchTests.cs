@@ -104,15 +104,70 @@ public class PatchTests
     public void FolderSweep_SavesChangesFromTheDefaultList()
     {
         var mtx = new Mtx();
-        mtx.Kept.Remove("metadata/effects/microtransactions/waypoint");
+        mtx.Kept.Remove("metadata/effects/microtransactions/spells");
         mtx.Kept.Add("metadata/effects/microtransactions/pets");
         var saved = mtx.SaveSettings()!;
 
         var loaded = new Mtx();
         loaded.LoadSettings(saved);
         Assert.Contains("metadata/effects/microtransactions/pets", loaded.Kept);
-        Assert.DoesNotContain("metadata/effects/microtransactions/waypoint", loaded.Kept);
+        Assert.DoesNotContain("metadata/effects/microtransactions/spells", loaded.Kept);
         Assert.Contains("metadata/effects/microtransactions/town_portals", loaded.Kept);
+    }
+
+    [Fact]
+    public void EffectSweeps_EmptyTheirFiles_AndLeaveShopEffectsToTheirOwnPatch()
+    {
+        string Ao = string.Join("\r\n", "version 3", "extends \"Metadata/Parent\"", "", "client", "{",
+            "\tSkinMesh", "\t{", "\t\tskin = \"a.sm\"", "\t}",
+            "\tSoundEvents", "\t{", "\t\tsoundbank = \"a.bank\"", "\t}",
+            "\tParticleEffects", "\t{", "\t\tcontinuous_effect = \"root\" \"a.pet\"", "\t}",
+            "\tLights", "\t{", "\t\tlight = \"root\" 1 2 3", "\t}",
+            "\tScreenShake", "\t{", "\t\tshake = 1", "\t}", "}", "");
+        string Cleaned(byte[] bytes) => SyntheticGame.Text(bytes);
+        var files = new Dictionary<string, byte[]>
+        {
+            ["metadata/particles/fire/burn.pet"] = SyntheticGame.Utf16("particles"),
+            ["metadata/effects/environment/fog/drift.trl"] = SyntheticGame.Utf16("trail"),
+            ["metadata/particles/enviro_effects/labyrinth/trap.pet"] = SyntheticGame.Utf16("kept"),
+            ["metadata/effects/microtransactions/aura/glow.pet"] = SyntheticGame.Utf16("shop"),
+            ["metadata/effects/microtransactions/aura/glow.epk"] = SyntheticGame.Utf16("shop pack"),
+            ["metadata/effects/microtransactions/spells/fireball.pet"] = SyntheticGame.Utf16("shop skill"),
+            ["metadata/effects/statusailments/frozen.epk"] = SyntheticGame.Utf16("pack"),
+            ["metadata/items/glow.epk"] = SyntheticGame.Utf16("item pack"),
+            ["metadata/effects/spells/fireball/fireball.ao"] = SyntheticGame.Utf16(Ao),
+            ["metadata/effects/microtransactions/aura/glow.ao"] = SyntheticGame.Utf16(Ao),
+            ["metadata/terrain/doodads/torch.ao"] = SyntheticGame.Utf16(Ao),
+        };
+        using var game = new SyntheticGame(files);
+
+        game.Use(index => PatchRunner.Run(index, [new Particles(), new Effects()], PoeGame.PoE1));
+        var after = game.ReadAll();
+        byte[] blankParticles = [0xFF, 0xFE, (byte)'0', 0], blankPack = [0xFF, 0xFE];
+        Assert.Equal(blankParticles, after["metadata/particles/fire/burn.pet"]);
+        Assert.Equal(blankParticles, after["metadata/effects/environment/fog/drift.trl"]); // outside metadata/particles too
+        Assert.Equal(blankPack, after["metadata/effects/statusailments/frozen.epk"]);
+        foreach (var kept in new[] { "metadata/particles/enviro_effects/labyrinth/trap.pet", "metadata/items/glow.epk",
+                     "metadata/effects/microtransactions/aura/glow.pet", "metadata/effects/microtransactions/aura/glow.epk",
+                     "metadata/effects/microtransactions/aura/glow.ao", "metadata/terrain/doodads/torch.ao" })
+            Assert.Equal(files[kept], after[kept]);
+
+        // An object keeps its mesh and sounds; the blocks that draw effects are left empty.
+        var fireball = Cleaned(after["metadata/effects/spells/fireball/fireball.ao"]);
+        Assert.Contains("\t\tskin = \"a.sm\"", fireball);
+        Assert.Contains("\t\tsoundbank = \"a.bank\"", fireball);
+        Assert.Contains("ParticleEffects {}", fireball);
+        Assert.Contains("Lights {}", fireball);
+        Assert.Contains("ScreenShake {}", fireball);
+        Assert.DoesNotContain("a.pet", fireball);
+
+        game.Use(index => PatchRunner.Run(index, [new Mtx()], PoeGame.PoE1));
+        after = game.ReadAll();
+        Assert.Equal(blankParticles, after["metadata/effects/microtransactions/aura/glow.pet"]);
+        Assert.Equal(blankPack, after["metadata/effects/microtransactions/aura/glow.epk"]);
+        Assert.Contains("ParticleEffects {}", Cleaned(after["metadata/effects/microtransactions/aura/glow.ao"]));
+        Assert.Equal(files["metadata/effects/microtransactions/spells/fireball.pet"], after["metadata/effects/microtransactions/spells/fireball.pet"]);
+        Assert.Equal(files["metadata/particles/fire/burn.pet"], after["metadata/particles/fire/burn.pet"]); // Particles is off now
     }
 
     [Fact]

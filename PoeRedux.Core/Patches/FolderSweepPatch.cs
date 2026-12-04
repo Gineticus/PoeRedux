@@ -5,7 +5,8 @@ using System.Text.Json.Nodes;
 namespace PoeRedux.Patches;
 
 /// <summary>
-/// A patch that changes every file of some types under one folder, except in the folders it keeps.
+/// A patch that changes every file of some types under one folder, except in the folders it keeps and in the folders
+/// another patch sweeps (<see cref="Excluded"/>).
 /// A kept entry is a path prefix: "a/boss" keeps a/boss/x.pet and also a/boss_room/x.pet. Before this was
 /// configurable, that wider match kept a few more dangerous effects visible (maven_orb under maven, evil_red
 /// under evil), so it stays.
@@ -22,6 +23,9 @@ public abstract class FolderSweepPatch : IPatch, IPatchSettings
 
     public abstract IReadOnlyList<string> Extensions { get; }
 
+    /// <summary>Folders under <see cref="Root"/> that another patch sweeps: never changed by this one.</summary>
+    public virtual IReadOnlyList<string> Excluded => [];
+
     /// <summary>Kept folders out of the box: where the effect is the warning, such as boss attacks and dangerous ground.</summary>
     public abstract IReadOnlyList<string> DefaultKept { get; }
 
@@ -36,10 +40,22 @@ public abstract class FolderSweepPatch : IPatch, IPatchSettings
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
-        foreach (var file in GameTree.FindFiles(GameTree.FindDirectory(root, Root), Extensions.ToArray()))
+        if (GameTree.FindDirectory(root, Root) is { } dir)
+            Sweep(dir, Root, plan);
+    }
+
+    // Walks a folder; a kept or excluded folder is skipped whole, without looking at its files.
+    private void Sweep(DirectoryNode dir, string path, PatchPlan plan)
+    {
+        foreach (var node in dir.Children)
         {
-            var path = file.Record.Path;
-            if (!Kept.Any(k => path.StartsWith(k, StringComparison.Ordinal)))
+            var nodePath = path + "/" + node.Name;
+            if (Kept.Any(k => nodePath.StartsWith(k, StringComparison.Ordinal))
+                || Excluded.Any(e => nodePath.StartsWith(e, StringComparison.Ordinal)))
+                continue;
+            if (node is DirectoryNode child)
+                Sweep(child, nodePath, plan);
+            else if (node is FileNode file && Extensions.Any(ext => file.Name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
                 plan.Add(file, TransformFor(file));
         }
     }

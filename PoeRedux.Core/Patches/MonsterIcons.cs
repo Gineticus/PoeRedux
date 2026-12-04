@@ -190,10 +190,11 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     {
         // Each switch edits its own files in Collect, so the text edit of the base class is not used.
         static string Unchanged(string text) => text;
-        // The distant monsters, then normal up to bosses; every switch starts on.
+        // The distant monsters, then normal up to bosses. Every switch starts on but the distant monsters and the
+        // Bestiary beasts.
         var switches = new List<PatchSwitch>
         {
-            new("distant", "Unknown", Unchanged),
+            new("distant", "Unknown", Unchanged, OnByDefault: false),
             new("normal", "Normal", Unchanged),
             new("magic", "Magic", Unchanged),
             new("rare", "Rare", Unchanged),
@@ -201,7 +202,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
             new("bosses", "Bosses", Unchanged),
         };
         foreach (var group in Objects)
-            switches.Add(new(group.Id, group.Name, Unchanged));
+            switches.Add(new(group.Id, group.Name, Unchanged, OnByDefault: group.Kind != ObjectKind.Beast));
         return switches;
     }
 
