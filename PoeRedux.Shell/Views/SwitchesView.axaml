@@ -5,7 +5,7 @@
              x:DataType="vm:SwitchesViewModel">
   <StackPanel Spacing="6" MaxWidth="520" HorizontalAlignment="Left">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-      <TextBlock Grid.Column="1" Classes="group" Text="Removed" Margin="0,0,6,0" />
+      <TextBlock Grid.Column="1" Classes="group" Text="{Binding Header}" Margin="0,0,6,0" />
     </Grid>
     <ItemsControl ItemsSource="{Binding Switches}">
       <ItemsControl.ItemTemplate>

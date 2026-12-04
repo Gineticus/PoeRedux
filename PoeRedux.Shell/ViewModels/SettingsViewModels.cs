@@ -46,6 +46,7 @@ public abstract partial class SettingsViewModel : ObservableObject
         ColorMods colorMods => new ColorModsViewModel(colorMods),
         Camera camera => new CameraViewModel(camera),
         Minimap minimap => new MinimapViewModel(minimap),
+        MonsterIcons icons => new MonsterIconsViewModel(icons, gamePath),
         SwitchPatch switches => new SwitchesViewModel(switches),
         FolderSweepPatch folders => new FoldersViewModel(folders, gamePath),
         _ => new InfoViewModel(patch),
@@ -144,26 +145,34 @@ public sealed partial class MinimapViewModel : SettingsViewModel
     }
 }
 
-public sealed partial class SwitchItemViewModel(PatchSwitch patchSwitch, SwitchesViewModel owner) : ObservableObject
+/// <param name="changed">Called after the switch was turned on or off.</param>
+public sealed partial class SwitchItemViewModel(PatchSwitch patchSwitch, SwitchPatch patch, Action changed) : ObservableObject
 {
     public string Name => patchSwitch.Name;
     public string Id => patchSwitch.Id;
 
     public bool IsOn
     {
-        get => !owner.Patch.Off.Contains(patchSwitch.Id);
+        get => !patch.Off.Contains(patchSwitch.Id);
         set
         {
             if (value == IsOn)
                 return;
-            if (value) owner.Patch.Off.Remove(patchSwitch.Id);
-            else owner.Patch.Off.Add(patchSwitch.Id);
+            if (value) patch.Off.Remove(patchSwitch.Id);
+            else patch.Off.Add(patchSwitch.Id);
             OnPropertyChanged();
-            owner.SwitchChanged();
+            changed();
         }
     }
 
-    public void Refresh() => OnPropertyChanged(nameof(IsOn));
+    /// <summary>The icon this switch shows, for Monster Icons; null for switches without one.</summary>
+    public IconChoiceViewModel? Icon { get; init; }
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(IsOn));
+        Icon?.Refresh();
+    }
 }
 
 public sealed class SwitchesViewModel : SettingsViewModel
@@ -171,14 +180,13 @@ public sealed class SwitchesViewModel : SettingsViewModel
     public SwitchesViewModel(SwitchPatch patch) : base(patch)
     {
         Patch = patch;
-        Switches = patch.Switches.Select(s => new SwitchItemViewModel(s, this)).ToList();
+        Switches = patch.Switches.Select(s => new SwitchItemViewModel(s, patch, NotifyChanged)).ToList();
     }
 
     public new SwitchPatch Patch { get; }
+    public string Header => Patch.SwitchHeader;
     public IReadOnlyList<SwitchItemViewModel> Switches { get; }
     public override string Summary => $"{Patch.OnSwitches.Count()} of {Patch.Switches.Count}";
-
-    internal void SwitchChanged() => NotifyChanged();
 
     public override void Reload()
     {

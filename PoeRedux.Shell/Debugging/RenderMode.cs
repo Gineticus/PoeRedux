@@ -111,6 +111,22 @@ internal static class RenderMode
                             if (dropDown?.Flyout is { } pickerFlyout)
                                 await CaptureColorTabs(window, () => pickerFlyout.ShowAt(dropDown), pickerFlyout.Hide, Path.Combine(outDir, $"{game}-colorpicker-{width}x{height}"), picker);
                             continue;
+                        case "@iconpicker":
+                        case "@iconsearch":
+                            // Opens the icon picker of the first Monster Icons switch; @iconsearch types "boss" into
+                            // its search first. The icons are read from the game file when the panel opens.
+                            await Task.Delay(2500);
+                            var iconButton = window.GetVisualDescendants().OfType<Button>()
+                                .FirstOrDefault(b => b.Flyout is Flyout && b.DataContext is IconChoiceViewModel);
+                            if (iconButton?.DataContext is IconChoiceViewModel choice)
+                                choice.Search = id == "@iconsearch" ? "boss" : "";
+                            iconButton?.Flyout?.ShowAt(iconButton);
+                            if (iconButton is not null)
+                                MonsterIconsView.ScrollToPicked(iconButton);
+                            await Task.Delay(1200);
+                            Save(window, Path.Combine(outDir, $"{game}-{id.TrimStart('@')}-{width}x{height}.png"));
+                            iconButton?.Flyout?.Hide();
+                            continue;
                         case "@changes":
                             var changes = new ChangesViewModel(path, vm.Game);
                             var changesWindow = new ChangesWindow(changes);

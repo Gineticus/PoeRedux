@@ -162,6 +162,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (newValue is not null) newValue.IsCurrent = true;
         if (newValue?.Settings is FoldersViewModel folders)
             _ = folders.LoadSuggestionsAsync();
+        if (newValue?.Settings is MonsterIconsViewModel icons)
+            _ = icons.LoadIconsAsync();
     }
 
     private void ItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -234,6 +236,8 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var result = await Task.Run(() => GameIndex.Use(path, parsePaths: true, index => PatchRunner.Run(index, patches, game, progress)));
             log.Line($"result: checked {result.FilesChecked}, written {result.FilesWritten}, restored {result.FilesRestored}, backed up {result.FilesBackedUp}, replaced by game {result.FilesReplacedByGame}");
+            foreach (var note in patches.OfType<MonsterIcons>().SelectMany(p => p.Notes))
+                log.Line("monster-icons: " + note);
 
             var foundNothing = result.PatchesWithoutFiles
                 .Concat(patches.OfType<ColorMods>().Where(c => c.ModsFound == 0 && c.Choices.Values.Any(v => v.Enabled)))

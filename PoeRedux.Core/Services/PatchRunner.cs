@@ -262,10 +262,26 @@ public static class PatchRunner
 
     private static void ReadAndDecide(List<Work> work, BackupStore store, IProgress<PatchProgress>? progress)
     {
-        var bundles = Enumerable.Range(0, work.Count).GroupBy(i => work[i].Record.BundleRecord).ToList();
-        var openLock = new object();
         var done = 0;
         progress?.Report(new(PatchStage.Patching, 0, work.Count));
+        ReadFiles(work.Select(w => w.Record).ToList(), (i, current) =>
+        {
+            Decide(work[i], current, store);
+            var count = Interlocked.Increment(ref done);
+            if (count % ProgressStep == 0 || count == work.Count)
+                progress?.Report(new(PatchStage.Patching, count, work.Count));
+        });
+    }
+
+    /// <summary>
+    /// Reads the files bundle by bundle on worker threads, decompressing only the chunks that hold them, and passes
+    /// each file's index in <paramref name="records"/> and its bytes to <paramref name="handle"/>, which runs on
+    /// several threads at once.
+    /// </summary>
+    internal static void ReadFiles(IReadOnlyList<FileRecord> records, Action<int, byte[]> handle)
+    {
+        var bundles = Enumerable.Range(0, records.Count).GroupBy(i => records[i].BundleRecord).ToList();
+        var openLock = new object();
 
         void ProcessBundle(IGrouping<BundleRecord, int> group)
         {
@@ -275,16 +291,16 @@ public static class PatchRunner
 
             using (bundle)
             {
-                var items = group.OrderBy(i => work[i].Record.Offset).ToArray();
+                var items = group.OrderBy(i => records[i].Offset).ToArray();
                 for (var start = 0; start < items.Length;)
                 {
-                    var first = work[items[start]].Record;
+                    var first = records[items[start]];
                     var rangeStart = first.Offset;
                     var rangeEnd = first.Offset + first.Size;
                     var end = start + 1;
                     for (; end < items.Length; end++)
                     {
-                        var next = work[items[end]].Record;
+                        var next = records[items[end]];
                         var nextEnd = Math.Max(rangeEnd, next.Offset + next.Size);
                         if (next.Offset / ChunkSize > Math.Max(rangeEnd - 1, 0) / ChunkSize + 1 || nextEnd - rangeStart > MaxRangeSize)
                             break;
@@ -294,13 +310,8 @@ public static class PatchRunner
                     var data = bundle.ReadWithoutCache(rangeStart, rangeEnd - rangeStart);
                     for (var k = start; k < end; k++)
                     {
-                        var item = work[items[k]];
-                        var current = data.AsSpan(item.Record.Offset - rangeStart, item.Record.Size).ToArray();
-                        Decide(item, current, store);
-
-                        var count = Interlocked.Increment(ref done);
-                        if (count % ProgressStep == 0 || count == work.Count)
-                            progress?.Report(new(PatchStage.Patching, count, work.Count));
+                        var record = records[items[k]];
+                        handle(items[k], data.AsSpan(record.Offset - rangeStart, record.Size).ToArray());
                     }
                     start = end;
                 }

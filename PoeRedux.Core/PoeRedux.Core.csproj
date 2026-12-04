@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <PackageReference Include="LibGGPK3.LibBundledGGPK3" Version="2.7.5" />
   </ItemGroup>
 

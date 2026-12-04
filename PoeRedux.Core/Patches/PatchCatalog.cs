@@ -17,6 +17,7 @@ public static class PatchCatalog
             new MonsterHP(),
             new Camera(),
             new Minimap(),
+            new MonsterIcons(game),
         };
         if (game == PoeGame.PoE2)
             patches.Add(new AtlasFog());

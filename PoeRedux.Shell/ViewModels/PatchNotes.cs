@@ -2,7 +2,7 @@ namespace PoeRedux.ViewModels;
 
 /// <summary>
 /// What each patch changes in the game files, shown above its settings. Every file and value named here was
-/// checked in both games on 18 Nov 2026.
+/// checked in both games on 18 Nov 2026, the Monster Icons ones on 4 Dec 2026.
 /// </summary>
 public static class PatchNotes
 {
@@ -12,6 +12,9 @@ public static class PatchNotes
         "monster-hp" => "Gives every monster 1 base life and 1 base energy shield in metadata/monsters/monster.ot.",
         "camera" => "Sets the starting zoom in metadata/characters/character.ot.",
         "minimap" => "Edits the two minimap shaders, minimap_visibility_pixel.hlsl and minimap_blending_pixel.hlsl.",
+        "monster-icons" => game == Models.PoeGame.PoE1
+            ? "Adds monster_minimap_icon, the stat the game uses for its own monster icons, to metadata/monsters/monster.ot for every monster and to standalonemapboss.ot, bossbase.ot and bosslifebar.ot for bosses. For rare and unique monsters it gives your character warden_tracker = 1 in metadata/characters/character.ot, the stat behind the game's \"Rare and Unique Enemies within 120 metres have Minimap Icons\"."
+            : "Adds monster_minimap_icon, the stat the game uses for its own monster icons, to metadata/monsters/monster.ot for every monster and to bossbase.ot and bossbasestandalone.ot for bosses.",
         "atlas-fog" => "Empties the Atlas fog of war shader graph, worldmap_fogofwar.fxgraph.",
         "environment" => "Switches off layers in every area's .env file.",
         "light" => "Switches off light layers in every area's .env file.",

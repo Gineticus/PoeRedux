@@ -58,6 +58,28 @@ public static class GameIndex
     /// Folders under <paramref name="root"/> in the game, read without changing anything. Used to suggest
     /// folders to keep. The file is opened for reading and shared, so the game may be running.
     /// </summary>
+    /// <summary>
+    /// The bytes of each file in <paramref name="gamePaths"/>, null for a file the game does not have. The index is
+    /// opened for reading and shared, and files are found by path hash without building the path list, so this is
+    /// quick and the game may be running.
+    /// </summary>
+    public static Dictionary<string, byte[]?> ReadFiles(string path, IReadOnlyList<string> gamePaths)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (path.EndsWith(".ggpk", StringComparison.OrdinalIgnoreCase))
+        {
+            using var ggpk = new BundledGGPK(stream, false, false);
+            return Read(ggpk.Index);
+        }
+        using var index = new LibBundle3.Index(stream, false, false, new LibBundle3.DriveBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!));
+        return Read(index);
+
+        Dictionary<string, byte[]?> Read(LibBundle3.Index index) => gamePaths.ToDictionary(
+            p => p,
+            p => index.TryGetFile(p, out var record) ? record.Read().ToArray() : null,
+            StringComparer.Ordinal);
+    }
+
     public static List<string> ListFolders(string path, string root)
     {
         try

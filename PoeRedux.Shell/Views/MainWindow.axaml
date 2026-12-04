@@ -15,6 +15,7 @@
     <DataTemplate DataType="vm:ColorModsViewModel"><views:ColorModsView /></DataTemplate>
     <DataTemplate DataType="vm:CameraViewModel"><views:CameraView /></DataTemplate>
     <DataTemplate DataType="vm:MinimapViewModel"><views:MinimapView /></DataTemplate>
+    <DataTemplate DataType="vm:MonsterIconsViewModel"><views:MonsterIconsView /></DataTemplate>
     <DataTemplate DataType="vm:SwitchesViewModel"><views:SwitchesView /></DataTemplate>
     <DataTemplate DataType="vm:FoldersViewModel"><views:FoldersView /></DataTemplate>
     <DataTemplate DataType="vm:InfoViewModel"><Panel /></DataTemplate>
