@@ -104,14 +104,14 @@ public class PatchTests
     public void FolderSweep_SavesChangesFromTheDefaultList()
     {
         var mtx = new Mtx();
-        mtx.Kept.Remove("metadata/effects/microtransactions/spells");
+        mtx.Kept.Remove("metadata/effects/microtransactions/waypoint");
         mtx.Kept.Add("metadata/effects/microtransactions/pets");
         var saved = mtx.SaveSettings()!;
 
         var loaded = new Mtx();
         loaded.LoadSettings(saved);
         Assert.Contains("metadata/effects/microtransactions/pets", loaded.Kept);
-        Assert.DoesNotContain("metadata/effects/microtransactions/spells", loaded.Kept);
+        Assert.DoesNotContain("metadata/effects/microtransactions/waypoint", loaded.Kept);
         Assert.Contains("metadata/effects/microtransactions/town_portals", loaded.Kept);
     }
 
@@ -205,6 +205,7 @@ public class PatchTests
             ["metadata/effects/microtransactions/aura/glow.pet"] = SyntheticGame.Utf16("shop"),
             ["metadata/effects/microtransactions/aura/glow.epk"] = SyntheticGame.Utf16("shop pack"),
             ["metadata/effects/microtransactions/spells/fireball.pet"] = SyntheticGame.Utf16("shop skill"),
+            ["metadata/effects/microtransactions/waypoint/fire/idle.pet"] = SyntheticGame.Utf16("shop waypoint"),
             ["metadata/effects/statusailments/frozen.epk"] = SyntheticGame.Utf16("pack"),
             ["metadata/items/glow.epk"] = SyntheticGame.Utf16("item pack"),
             ["metadata/effects/spells/fireball/fireball.ao"] = SyntheticGame.Utf16(Ao),
@@ -238,7 +239,8 @@ public class PatchTests
         Assert.Equal(blankParticles, after["metadata/effects/microtransactions/aura/glow.pet"]);
         Assert.Equal(blankPack, after["metadata/effects/microtransactions/aura/glow.epk"]);
         Assert.Contains("ParticleEffects {}", Cleaned(after["metadata/effects/microtransactions/aura/glow.ao"]));
-        Assert.Equal(files["metadata/effects/microtransactions/spells/fireball.pet"], after["metadata/effects/microtransactions/spells/fireball.pet"]);
+        Assert.Equal(blankParticles, after["metadata/effects/microtransactions/spells/fireball.pet"]);
+        Assert.Equal(files["metadata/effects/microtransactions/waypoint/fire/idle.pet"], after["metadata/effects/microtransactions/waypoint/fire/idle.pet"]);
         Assert.Equal(files["metadata/particles/fire/burn.pet"], after["metadata/particles/fire/burn.pet"]); // Particles is off now
     }
 
