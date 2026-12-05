@@ -6,8 +6,8 @@ using PoeRedux.Models;
 using PoeRedux.Patches.ModColors;
 
 // Writes the list of mod lines that Color Mods offers for one game, read from that game's own files:
-// every description line that a map (PoE 1) or waystone (PoE 2) prefix or suffix or a MapSupporter mod (Maven invitations and the like) shows, plus the lines
-// ModColorDefaults names for strongboxes, expeditions and altars. The game file is opened read-only.
+// every description line that a map (PoE 1) or waystone (PoE 2) prefix or suffix, a MapSupporter mod (Maven invitations
+// and the like) or an Eldritch altar shows, plus the lines ModColorDefaults names for strongboxes and expeditions. The game file is opened read-only.
 //
 //   dotnet run --project PoeRedux.Tools/ModCatalogGen -- <Content.ggpk or _.index.bin> <poe1|poe2> <output .cs>
 if (args.Length != 3 || args[1] is not ("poe1" or "poe2"))
@@ -40,18 +40,23 @@ var csd = index.Files.Values
     .ToDictionary(f => f.Path, f => StatDescriptionFile.Parse(Encoding.Unicode.GetString(f.Read().Span).TrimStart('﻿')), StringComparer.Ordinal);
 Console.WriteLine($"{csd.Count} stat description files");
 
-// The map file and the files it includes, in the order the game resolves them.
-var chain = new List<StatDescriptionFile>();
-void Follow(string path)
+// A description file and the files it includes, in the order the game resolves them.
+List<StatDescriptionFile> Chain(string name)
 {
-    path = path.ToLowerInvariant();
-    if (!csd.TryGetValue(path, out var file) || chain.Contains(file))
-        return;
-    chain.Add(file);
-    foreach (var include in file.Includes)
-        Follow(include);
+    var files = new List<StatDescriptionFile>();
+    void Follow(string path)
+    {
+        path = path.ToLowerInvariant();
+        if (!csd.TryGetValue(path, out var file) || files.Contains(file))
+            return;
+        files.Add(file);
+        foreach (var include in file.Includes)
+            Follow(include);
+    }
+    Follow(layout.StatDescriptionDir + name);
+    return files;
 }
-Follow(layout.StatDescriptionDir + "map_stat_descriptions.csd");
+var chain = Chain("map_stat_descriptions.csd");
 
 StatDescription? Describe(string stat, IEnumerable<StatDescriptionFile> files)
 {
@@ -119,11 +124,62 @@ for (var row = 0; row < mods.RowCount; row++)
 }
 Console.WriteLine($"{invitations} MapSupporter mods, {supporterOnly.Count} lines only they have");
 
+// Eldritch altars (PoE 1 only): the Searing Exarch's are CleansingAltar mods, the Eater of Worlds' are Tangle or
+// TangledAltar mods, HardMode ones included. Lines that maps also show keep their category; the rest go to Altar.
+// Color Mods recolors a block in every description file, so a line whose stats item mods also roll (resistances,
+// attack speed and the like) is left out: its color would show on gear too.
+var altarMods = 0;
+var altarOnly = new HashSet<Line>();
+var onGear = new HashSet<string>(StringComparer.Ordinal);
+var altarId = new Regex("^(HardMode)?(Cleansing|Tangle|Tangled)Altar(Upside|Downside)");
+var altarChain = Chain("primordial_altar_stat_descriptions.csd");
+if (game == PoeGame.PoE1 && altarChain.Count == 0)
+    throw new InvalidDataException("No primordial_altar_stat_descriptions.csd; the altar description file has moved.");
+var itemStats = new HashSet<string>(StringComparer.Ordinal);
+for (var row = 0; row < mods.RowCount; row++)
+    if (mods.Int32(row, ModsLayout.Domain) == ModsLayout.ItemDomain)
+        foreach (var (stat, _, _) in layout.Stats(mods, row))
+            itemStats.Add(statIds[stat]);
+var defaultKeys = ModColorDefaults.For(game).Select(d => d.Key).ToHashSet(StringComparer.Ordinal);
+for (var row = 0; row < mods.RowCount && game == PoeGame.PoE1; row++)
+{
+    if (mods.Int32(row, ModsLayout.Domain) != ModsLayout.Poe1AltarDomain || !altarId.IsMatch(mods.String(row, ModsLayout.Id)))
+        continue;
+    altarMods++;
+
+    foreach (var (stat, min, max) in layout.Stats(mods, row))
+    {
+        var description = Describe(statIds[stat], altarChain);
+        if (description is null)
+            continue;
+        if (!lines.TryGetValue(description.Key, out var line))
+        {
+            // The defaults pass adds a line ModColorDefaults names even when gear shares it.
+            if (description.Stats.Any(itemStats.Contains) && !defaultKeys.Contains(description.Key))
+            {
+                onGear.Add(description.Key);
+                continue;
+            }
+            line = lines[description.Key] = new Line(description, "Altar");
+            altarOnly.Add(line);
+        }
+        line.Mods.Add(mods.String(row, 0));
+        if (altarOnly.Contains(line))
+            line.Observe(statIds[stat], min, max);
+    }
+}
+if (game == PoeGame.PoE1 && altarMods < 100)
+    throw new InvalidDataException($"Only {altarMods} Eldritch altar mods in domain {ModsLayout.Poe1AltarDomain}; the domain number has probably changed.");
+Console.WriteLine($"{altarMods} Eldritch altar mods, {altarOnly.Count} lines only they have, {onGear.Count} left out as gear lines");
+
+// The map files first, then a block in any file that starts with the stat.
+StatDescription? DescribeAnywhere(string stat) => Describe(stat, chain)
+    ?? csd.Values.Select(f => f.Descriptions.FirstOrDefault(d => d.Key == stat)).FirstOrDefault(d => d is not null);
+
 // Lines the defaults name that are not on map affixes: look them up in every file.
 foreach (var entry in ModColorDefaults.For(game).Where(d => !lines.ContainsKey(d.Key)))
 {
-    var description = Describe(entry.Key, chain)
-        ?? csd.Values.Select(f => f.Descriptions.FirstOrDefault(d => d.Key == entry.Key)).FirstOrDefault(d => d is not null);
+    var description = DescribeAnywhere(entry.Key);
     if (description is null)
         throw new InvalidDataException($"ModColorDefaults names {entry.Key}, which no description block in the game starts with.");
     var line = new Line(description, entry.Category ?? Category(description));
@@ -199,6 +255,8 @@ internal sealed record ModsLayout(PoeGame Game, string TableDir, string StatDesc
     public const int GenerationType = 106;
     public const int SpawnWeightTags = 158;
     public const int SpawnWeightValues = 174;
+    public const int ItemDomain = 1;
+    public const int Poe1AltarDomain = 29;
     private static readonly int[] StatsKeys = [30, 46, 62, 78];
     private const int Stat1Min = 126;
 
@@ -305,11 +363,13 @@ internal sealed class Line(StatDescription description, string category)
     }
 
     /// <summary>
-    /// [Keyword|Shown text] becomes Shown text, [Keyword] becomes Keyword, &lt;style&gt;{{Text}} becomes Text,
+    /// [Keyword|Shown text] becomes Shown text, [Keyword] becomes Keyword, &lt;style&gt;{{Text}} and &lt;rgb(r,g,b)&gt;{{Text}} become Text,
     /// \n becomes a space, and each unnumbered {} or {:+d} gets the number of the stat it stands for.
     /// </summary>
     public static string Plain(string text)
     {
+        // <rgb(r,g,b)>{{Text}} is what Color Mods writes, so a patched game reads like an unpatched one.
+        text = Regex.Replace(text, @"<rgb\([0-9, ]*\)>\{\{((?:[^{}]|\{[^{}]*\})*)\}\}", m => m.Groups[1].Value);
         text = Regex.Replace(text, @"<[a-z_]+>\{\{?([^{}]+)\}\}?", m => m.Groups[1].Value);
         var next = 0;
         text = Regex.Replace(text, @"\{(:[^{}]*)?\}", m => "{" + next++ + m.Groups[1].Value + "}");
@@ -354,10 +414,22 @@ internal sealed class GameIndex : IDisposable
             return new GameIndex(ggpk.Index, ggpk);
         }
         // _.index.bin finds its bundles in its own folder.
-        var bundles = new LibBundle3.DriveBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var bundles = new SharedBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var index = new LibBundle3.Index(stream, false, false, bundles);
         return new GameIndex(index, index);
     }
 
     public void Dispose() => _owner.Dispose();
+
+    /// <summary>Opens bundles read-only and lets a running game keep them open.</summary>
+    private sealed class SharedBundleFactory(string root) : LibBundle3.IBundleFactory
+    {
+        public LibBundle3.Bundle GetBundle(LibBundle3.Records.BundleRecord record) => new(
+            new FileStream(Path.Combine(root, record.Path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
+            false, record);
+
+        public Stream CreateBundle(string bundlePath) => throw new NotSupportedException("The game files are opened read-only.");
+
+        public bool DeleteBundle(string bundlePath) => throw new NotSupportedException("The game files are opened read-only.");
+    }
 }
