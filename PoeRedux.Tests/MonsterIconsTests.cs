@@ -203,8 +203,7 @@ public class MonsterIconsTests
         Assert.Equal(["Stats", "Positioned", "Life", "Monster", "client"], OtFile.TopLevelBlocks(monster).Select(b => b.Name));
         Assert.Contains("\t\ton_movement_started = {\r\n", monster);
         Assert.Contains("IfStat( monster_minimap_icon, 0, {}, { this.poeredux_skip = 1; } );", monster);
-        Assert.Contains("IfStat( is_bestiary_red_beast, 0, {}, { this.poeredux_skip = 1; } );", monster); // the game draws beasts
-        Assert.Contains("IfStat( is_bestiary_yellow_beast, 0, {}, { this.poeredux_skip = 1; } );", monster);
+        Assert.DoesNotContain("is_bestiary", monster); // beasts get rarity icons like any monster
         Assert.Contains("on_spawned_dead = { Call( poeredux_icon_clear ); }", monster);
         Assert.Contains("\t\tIfExists( this.poeredux_skip, {}, () { this.poeredux_monster = 1; } );\r\n", monster);
         Assert.Contains("\t\tIfExists( enemy.poeredux_monster, () {\r\n", Text(TrackerFile(2)));

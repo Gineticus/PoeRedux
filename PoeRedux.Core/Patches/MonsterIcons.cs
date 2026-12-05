@@ -56,7 +56,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     // markers are not cut off by distance. No script can mark a monster the client does not know. Tried before that
     // was clear, none of which helped: BossRoomMinimapIcon, TowerBlockageIcon and Doodad as marker types,
     // RevealMinimapInRadius( 30 ) on the marker, the game's own icon from monster_minimap_icon, view_distance = "9999"
-    // in the marker's MinimapIcon block (as PoeSmoother's markers have), clearing the byte after the two radii in
+    // in the marker's MinimapIcon block, clearing the byte after the two radii in
     // minimapicons.datc64 (0 for Checkpoint and Waypoint, 1 for RitualRune and our icons), and distant markers for
     // sleeping monsters.
     internal const string Poe2MarkerType = "Metadata/Terrain/Gallows/Leagues/Incursion/Objects/MinimapIcons/IncursionRoomMinimapIcon";
@@ -77,7 +77,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
 
     /// <summary>
     /// Ranges of EnemiesNearbyTracker: a monster nearer than the inner one gets its rarity's icon, one farther than the
-    /// outer one loses it. These are PoeSmoother's. The engine caps the range somewhere between 150 and 250, measured
+    /// outer one loses it. The engine caps the range somewhere between 150 and 250, measured
     /// in game on 4 Dec 2026: 50, 100, 150 and 250 each reached farther than the one before, while 250, 400, 600, 800
     /// and 1000 all reached as far. Distant icons showed that the client knows monsters much farther away.
     /// </summary>
@@ -244,8 +244,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
 
         var markerType = game == PoeGame.PoE2 ? Poe2MarkerType : Poe1MarkerType;
         var markerPath = OtFile.Key(markerType) + ".ot";
-        // Bestiary beasts have an icon from the game through these stats: no rarity or distant marker for them.
-        var beastStats = new[] { "is_bestiary_red_beast", "is_bestiary_yellow_beast" }.Where(stats.Contains).ToList();
         var monsterScriptAdded = false;
 
         // Monsters by rarity. Distant monsters: every monster gets a marker with the distant icon as soon as the client
@@ -263,7 +261,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
                 _notes.Add($"monsters by rarity: no {missing}, nothing changed");
             else
             {
-                var monsterScript = MonsterScript(markerType, farIcon, beastStats);
+                var monsterScript = MonsterScript(markerType, farIcon);
                 plan.Add(GameTree.FindFile(root, MonsterFile)!, Utf16.Edit(text => AddClientScript(text, monsterScript)));
                 monsterScriptAdded = true;
                 var characterScript = CharacterScript(trackers);
@@ -305,7 +303,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
                      && hasIconStat && GameTree.FindFile(root, MonsterFile) is { } monsterFile)
             {
                 // A beast's marker is moved and deleted by the monster script.
-                var beastMoves = MonsterScript(markerType, null, beastStats);
+                var beastMoves = MonsterScript(markerType, null);
                 plan.Add(monsterFile, Utf16.Edit(text => AddClientScript(text, beastMoves)));
             }
         }
@@ -356,19 +354,17 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// <remarks>
     /// No marker for monsters with an owner (minions, the player's included), the league masters, and monsters that
     /// already have an icon through monster_minimap_icon (bosses with the Bosses switch, Legion and rogue exile
-    /// rewards). The marker moves with events, as in PoeSmoother: a timer runs only while the monster walks. Everything
-    /// goes inside client { }, whose components the client never reads from the network, so the component order of
-    /// monsters stays the same.
+    /// rewards). Bestiary beasts get one like any monster: the game's beast icon comes from is_bestiary_red_beast and
+    /// is_bestiary_yellow_beast, and a yellow beast's stat comes from a mod that client scripts cannot see, so skipping
+    /// red beasts only would treat the two kinds differently. The marker moves with events: a timer runs only while
+    /// the monster walks. Everything goes inside client { }, whose components the client never reads from the network,
+    /// so the component order of monsters stays the same.
     /// </remarks>
     /// <param name="farIcon">
     /// The distant icon: when not null, every monster that gets a marker gets it (a copy of <paramref name="markerType"/>)
     /// as soon as the client makes the monster, with this icon until a tracker reaches it.
     /// </param>
-    /// <param name="skipStats">
-    /// More stats that give a monster an icon from the game: a monster with any of them other than 0 gets no marker
-    /// (the Bestiary beasts' is_bestiary_red_beast and is_bestiary_yellow_beast, when the game has them).
-    /// </param>
-    internal static string MonsterScript(string markerType, string? farIcon, IReadOnlyList<string>? skipStats = null) => Script([
+    internal static string MonsterScript(string markerType, string? farIcon) => Script([
         ScriptMarker,
         "BaseEvents",
         "{",
@@ -376,7 +372,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         "\t\tIfExists( this.owner, () { this.poeredux_skip = 1; } );",
         "\t\tIfTypeContains( 'Masters', () { this.poeredux_skip = 1; }, () {} );",
         "\t\tIfStat( monster_minimap_icon, 0, {}, { this.poeredux_skip = 1; } );",
-        .. (skipStats ?? []).Select(stat => $"\t\tIfStat( {stat}, 0, {{}}, {{ this.poeredux_skip = 1; }} );"),
         "\t\tIfExists( this.poeredux_skip, {}, () { this.poeredux_monster = 1; } );",
         // Made only for a living monster. Making it for sleeping ones too (and again on on_wake) did not show PoE 2
         // monsters outside the minimap's radius either (4 Dec 2026).
@@ -501,9 +496,8 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// </summary>
     /// <remarks>
     /// The rarity check is the game's own: its Orchid Spider pet uses EnemiesNearbyTracker with "RarityMask from CE"
-    /// (1 normal, 2 magic, 4 rare, 8 unique), and PoeSmoother finds monsters by rarity the same way, with tracker
-    /// types of its own added to the game. Here the trackers are existing types, so no file is added. The task starts
-    /// in on_construction_complete with numbers written out, as in PoeSmoother.
+    /// (1 normal, 2 magic, 4 rare, 8 unique). The trackers are existing types, so no file is added. The task starts
+    /// in on_construction_complete with numbers written out.
     /// </remarks>
     /// <param name="icon">The rarity's icon, or null for a rarity that is off: its tracker only hides distant icons.</param>
     /// <param name="farIcon">The distant icon, given back to a living monster that leaves the range; null when off.</param>

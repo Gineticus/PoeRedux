@@ -3,16 +3,14 @@ using PoeRedux.Helpers;
 
 namespace PoeRedux.Patches;
 
-// The three effect patches work as PoeSmoother's zero particles, zero effects and Performance do: particle files and
-// effect packs are replaced by empty ones, objects (.ao) lose the blocks that draw effects, and the kept folders are
-// PoeSmoother's. Its lists were read from the PoE 1 files it wrote on 4 Dec 2026, compared with the original game
-// files, leaving out folders whose files the game already ships empty. Shop effects live in their own patch, so the
-// other two leave metadata/effects/microtransactions alone.
+// The three effect patches: particle files and effect packs are replaced by empty ones, and objects (.ao) lose the
+// blocks that draw effects, except in the kept folders. The kept lists leave out folders whose files the game already
+// ships empty. Shop effects live in their own patch, so the other two leave metadata/effects/microtransactions alone.
 
 /// <summary>Empties the particle emitters (.pet) and trails (.trl) of the whole game, shop effects aside.</summary>
 public class Particles : FolderSweepPatch
 {
-    // What the game's own empty particle files hold, and what PoeSmoother writes.
+    // What the game's own empty particle files hold.
     internal static readonly FileTransform Blank = _ => Utf16.WithBom("0");
 
     public override string Id => "particles";
@@ -144,13 +142,11 @@ public class Particles : FolderSweepPatch
 /// </summary>
 public class Effects : FolderSweepPatch
 {
-    // An effect pack with nothing in it, as PoeSmoother writes.
+    // An effect pack with nothing in it.
     internal static readonly FileTransform Blank = _ => Utf16.WithBom("");
 
-    // The parts of an object (.ao) that draw effects, emptied as PoeSmoother's Performance does: particles, trails,
-    // render settings, effect meshes, ground decals, wind, lights and attached effect packs; screen shake too, which
-    // Performance keeps. Animation, skeleton, character meshes and sounds stay (Performance empties SoundEvents too;
-    // here sounds are kept on purpose).
+    // The parts of an object (.ao) that draw effects: particles, trails, render settings, effect meshes, ground decals,
+    // wind, lights, attached effect packs and screen shake. Animation, skeleton, character meshes and sounds stay.
     internal static readonly HashSet<string> EffectBlocks =
     [
         "ParticleEffects", "TrailsEffects", "AnimatedRender", "FixedMesh", "DecalEvents", "WindEvents", "Lights", "EffectPack",

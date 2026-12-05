@@ -8,9 +8,7 @@ namespace PoeRedux.Patches;
 
 /// <summary>
 /// Icons for objects that are not monsters by rarity: league beasts, chests and other league objects, each with a
-/// switch and an icon of its own. The objects, the events that end each icon and the default icons follow
-/// PoeSmoother, which marks the same objects with files of its own; here the markers are copies of the existing
-/// marker type, so no file is added.
+/// switch and an icon of its own. The markers are copies of the existing marker type, so no file is added.
 /// </summary>
 public sealed partial class MonsterIcons
 {
@@ -55,7 +53,7 @@ public sealed partial class MonsterIcons
 
     /// <summary>
     /// The wisps of one kind: the piles out in the open are AzmeriResourceBase itself, small to big by their animated
-    /// object (PoeSmoother marks only the big ones), and the feature rooms' dust is AzmeriResource{kind}*.
+    /// object, and the feature rooms' dust is AzmeriResource{kind}*.
     /// </summary>
     private static ObjectItem Wisp(string id, string name, string icon, string kind, string look) =>
         new("azmeri_" + id, name, AzmeriSection, ObjectKind.Marker, InPoe2: false, icon,
@@ -64,7 +62,7 @@ public sealed partial class MonsterIcons
             BaseLooks: new[] { "", "_sml", "_med", "_big" }
                 .Select(size => $"Metadata/Effects/Spells/monsters_effects/League_Azmeri/resources/wisp_doodads/wisp_{look}{size}.ao").ToArray());
 
-    /// <summary>Every object, in the order of their switches. Checked against PoeSmoother on 4 Dec 2026.</summary>
+    /// <summary>Every object, in the order of their switches.</summary>
     internal static readonly ObjectItem[] ObjectItems =
     [
         Beast("black_morrigan", "Black Morrigan", "metadata/monsters/leagueazmeri/gullgoliath/gullgoliathbeast.ot"),
@@ -224,7 +222,7 @@ public sealed partial class MonsterIcons
 
     /// <summary>
     /// Adds <paramref name="script"/> as a client block of its own at the end of the file, once. A block of its own
-    /// keeps the game's handlers as they are; PoeSmoother adds several client blocks to one file the same way.
+    /// keeps the game's handlers as they are; a file may hold several client blocks.
     /// </summary>
     internal static string? AddClientBlock(string text, string script) =>
         text.Contains(ScriptMarker, StringComparison.Ordinal) ? null
@@ -239,7 +237,7 @@ public sealed partial class MonsterIcons
 
     /// <summary>
     /// Puts <paramref name="body"/> at the start of each handler of <paramref name="ends"/> that the file already has,
-    /// in a client block or a top-level one, as PoeSmoother does, so that a second handler of the same name cannot
+    /// in a client block or a top-level one, so that a second handler of the same name cannot
     /// replace the game's. A handler that already runs the body is left as it is. Returns the file and the ends it
     /// has no handler for.
     /// </summary>
@@ -302,8 +300,8 @@ public sealed partial class MonsterIcons
     /// </summary>
     /// <remarks>
     /// Made without asking whether the beast is alive: beasts emerge from the ground after the client makes them, and
-    /// a first version that asked (IfAlive) showed no icon in game (4 Dec 2026). As in PoeSmoother, the marker is made
-    /// again when the beast wakes; monster.ot deletes it on death and for a beast that appears as a corpse.
+    /// a first version that asked (IfAlive) showed no icon in game (4 Dec 2026). The marker is made again when the
+    /// beast wakes; monster.ot deletes it on death and for a beast that appears as a corpse.
     /// </remarks>
     internal static string BeastScript(string markerType, string icon)
     {
