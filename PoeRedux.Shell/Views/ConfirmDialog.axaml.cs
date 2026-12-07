@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace PoeRedux.Views;
 
@@ -18,4 +20,12 @@ public partial class ConfirmDialog : Window
         CancelButton.Click += (_, _) => Close(false);
         Opened += (_, _) => CancelButton.Focus();
     }
+
+    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            BeginMoveDrag(e);
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close(false);
 }

@@ -12,7 +12,6 @@ public class LoadingScreen : IPatch
     public string Id => "loading-screen";
     public string Name => "Loading Screen";
     public string Description => "No picture or tip while loading";
-    public PatchGroup Group => PatchGroup.VisualNoise;
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {

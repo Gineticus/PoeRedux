@@ -16,7 +16,6 @@ public class Particles : FolderSweepPatch
     public override string Id => "particles";
     public override string Name => "Particles";
     public override string Description => "No particle effects";
-    public override PatchGroup Group => PatchGroup.VisualNoise;
     public override string Root => "metadata";
     public override IReadOnlyList<string> Extensions { get; } = [".pet", ".trl"];
     public override IReadOnlyList<string> Excluded { get; } = [Mtx.Folder];
@@ -159,7 +158,6 @@ public class Effects : FolderSweepPatch
     public override string Id => "effects";
     public override string Name => "Effects";
     public override string Description => "No skill, buff and monster effects";
-    public override PatchGroup Group => PatchGroup.VisualNoise;
     public override string Root => "metadata";
     public override IReadOnlyList<string> Extensions { get; } = [".epk", ".ao"];
     public override IReadOnlyList<string> Excluded { get; } = [Mtx.Folder];
@@ -341,7 +339,6 @@ public class Mtx : FolderSweepPatch
     public override string Id => "mtx";
     public override string Name => "Microtransactions";
     public override string Description => "No shop cosmetic effects";
-    public override PatchGroup Group => PatchGroup.VisualNoise;
     public override string Root => Folder;
     public override IReadOnlyList<string> Extensions { get; } = [".pet", ".trl", ".epk", ".ao"];
 

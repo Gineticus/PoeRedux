@@ -9,13 +9,12 @@ namespace PoeRedux.Patches;
 public class Camera : IPatch, IPatchSettings
 {
     public const double MinZoom = 1.2;
-    public const double MaxZoom = 2.4;
+    public const double MaxZoom = 10;
     public const double DefaultZoom = 2.4;
 
     public string Id => "camera";
     public string Name => "Camera";
     public string Description => "Default zoom level";
-    public PatchGroup Group => PatchGroup.MapAndCamera;
 
     private double _zoomLevel = DefaultZoom;
 

@@ -1,22 +1,58 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PoeRedux.ViewModels"
+             xmlns:views="using:PoeRedux.Views"
              x:Class="PoeRedux.Views.CameraView"
              x:DataType="vm:CameraViewModel">
-  <StackPanel Spacing="14" MaxWidth="560" HorizontalAlignment="Left">
+  <UserControl.Styles>
+    <Style Selector="Button.preset">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="FontFamily" Value="{StaticResource PathFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- As the chips in the mockup: a lighter ground under the pointer and no frame; the current pick stays ice
+         blue on its deep fill; keyboard focus draws the accent frame. -->
+    <Style Selector="Button.preset:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.preset.current /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentDeepBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.preset:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="10">
+    <TextBlock Classes="group" Text="ZOOM" />
     <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Default zoom" Classes="heading" VerticalAlignment="Bottom" />
-      <TextBlock Grid.Column="1" Text="{Binding ZoomText}" FontSize="28" FontWeight="SemiBold"
-                 Foreground="{StaticResource AccentBrush}" FontFeatures="+tnum" />
+      <TextBlock Text="Starting zoom" VerticalAlignment="Center" />
+      <views:Stepper Grid.Column="1" Value="{Binding Zoom}" Minimum="{Binding Min}" Maximum="{Binding Max}" Step="0.1"
+                     Format="0.0" AutomationProperties.Name="Starting zoom" />
     </Grid>
-    <Slider Minimum="{Binding Min}" Maximum="{Binding Max}" Value="{Binding Zoom}"
-            TickFrequency="0.1" IsSnapToTickEnabled="True" SmallChange="0.1" LargeChange="0.2"
-            AutomationProperties.Name="Default zoom" />
-    <Grid ColumnDefinitions="*,*">
-      <TextBlock Classes="muted" Text="1.2: closer" />
-      <TextBlock Grid.Column="1" Classes="muted" Text="2.4: farther" HorizontalAlignment="Right" />
-    </Grid>
-    <TextBlock Classes="secondary" TextWrapping="Wrap"
-               Text="Some game objects move or zoom the camera on their own. Those moves are removed, so the zoom stays where you set it." />
+    <!-- Five equal columns that end exactly at the stepper's edge. -->
+    <ItemsControl ItemsSource="{Binding Presets}">
+      <ItemsControl.Styles>
+        <Style Selector="ItemsControl > ContentPresenter" x:DataType="vm:ZoomPresetViewModel">
+          <Setter Property="Grid.Column" Value="{Binding Index}" />
+        </Style>
+      </ItemsControl.Styles>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ZoomPresetViewModel">
+          <Button Classes="preset" Classes.current="{Binding IsCurrent}" Content="{Binding Text}"
+                  Command="{Binding PickCommand}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel>
 </UserControl>

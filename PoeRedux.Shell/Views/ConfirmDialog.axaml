@@ -1,14 +1,27 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="PoeRedux.Views.ConfirmDialog"
-        Width="460" SizeToContent="Height" CanResize="False"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <StackPanel Margin="24" Spacing="16">
-    <TextBlock x:Name="TitleText" Classes="title" TextWrapping="Wrap" />
-    <TextBlock x:Name="MessageText" Classes="secondary" TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-      <Button x:Name="CancelButton" Classes="outline" IsCancel="True" IsDefault="True" />
-      <Button x:Name="ConfirmButton" Classes="danger" />
+        Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource StageBrush}"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True">
+  <Grid RowDefinitions="44,Auto">
+    <!-- Our own title bar, like the main window: the title and a close button; drag it to move the dialog. -->
+    <Border Grid.Row="0" Background="Transparent" PointerPressed="OnTitleBarPressed">
+      <Grid ColumnDefinitions="*,Auto" Margin="20,0,8,0">
+        <TextBlock x:Name="TitleText" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Classes="caption close" Click="OnCloseClick" ToolTip.Tip="Close" VerticalAlignment="Center">
+          <Path Data="M0,0 L10,10 M10,0 L0,10" />
+        </Button>
+      </Grid>
+    </Border>
+    <StackPanel Grid.Row="1" Margin="20,4,20,20" Spacing="20">
+      <TextBlock x:Name="MessageText" Classes="secondary" TextWrapping="Wrap" LineHeight="19" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="CancelButton" IsCancel="True" IsDefault="True" />
+        <Button x:Name="ConfirmButton" Classes="danger" />
+      </StackPanel>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

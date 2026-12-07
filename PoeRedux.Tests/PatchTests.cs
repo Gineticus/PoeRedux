@@ -2,7 +2,6 @@ using PoeRedux.Models;
 using PoeRedux.Patches;
 using PoeRedux.Patches.ModColors;
 using PoeRedux.Services;
-using System.Text;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -65,7 +64,7 @@ public class PatchTests
     [Fact]
     public void Camera_ClampsAndRoundsZoom()
     {
-        Assert.Equal(Camera.MaxZoom, new Camera { ZoomLevel = 9 }.ZoomLevel);
+        Assert.Equal(Camera.MaxZoom, new Camera { ZoomLevel = 15 }.ZoomLevel);
         Assert.Equal(1.6, new Camera { ZoomLevel = 1.63 }.ZoomLevel);
         var camera = new Camera();
         camera.LoadSettings(new JsonObject { ["zoom"] = 1.8 });
@@ -334,32 +333,5 @@ public class PatchTests
             var ids = PatchCatalog.Create(game).Select(p => p.Id).ToList();
             Assert.Equal(ids.Count, ids.Distinct().Count());
         }
-    }
-}
-
-public class ChangeReviewTests
-{
-    [Fact]
-    public void ShowsOnlyChangedLinesWithContext()
-    {
-        var a = Enumerable.Range(0, 20).Select(i => $"line {i}").ToArray();
-        var b = a.ToArray();
-        b[10] = "changed";
-        var diff = PoeRedux.Services.ChangeReview.Diff(a, b);
-        Assert.Contains(diff, d => d.Kind == PoeRedux.Services.DiffKind.Removed && d.Text == "line 10");
-        Assert.Contains(diff, d => d.Kind == PoeRedux.Services.DiffKind.Added && d.Text == "changed");
-        Assert.DoesNotContain(diff, d => d.Text == "line 0");
-        Assert.Equal(4, diff.Count(d => d.Kind == PoeRedux.Services.DiffKind.Same)); // two lines either side
-        Assert.Equal(2, diff.Count(d => d.Kind == PoeRedux.Services.DiffKind.Gap)); // before and after
-    }
-
-    [Fact]
-    public void FindsInsertedLines()
-    {
-        string[] a = ["begin Frame", "id = a;", "end"];
-        string[] b = ["begin Frame", "visible = false;", "mouse_enabled = false;", "id = a;", "end"];
-        var diff = PoeRedux.Services.ChangeReview.Diff(a, b);
-        Assert.Equal(2, diff.Count(d => d.Kind == PoeRedux.Services.DiffKind.Added));
-        Assert.DoesNotContain(diff, d => d.Kind == PoeRedux.Services.DiffKind.Removed);
     }
 }

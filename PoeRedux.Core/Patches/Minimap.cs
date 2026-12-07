@@ -33,7 +33,6 @@ public class Minimap : IPatch, IPatchSettings
     public string Id => "minimap";
     public string Name => "Minimap";
     public string Description => "Whole minimap from the start";
-    public PatchGroup Group => PatchGroup.MapAndCamera;
 
     /// <summary>
     /// How strongly unexplored parts of the map show, from 0 (as the game draws them) to 1 (as if explored).

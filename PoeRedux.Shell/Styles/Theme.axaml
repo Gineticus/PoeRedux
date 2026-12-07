@@ -1,42 +1,64 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- Focus is drawn by each control's own frame (accent line, ring); Fluent's white double frame is off. -->
+  <Style Selector=":is(Control)">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+
   <Style Selector="Window">
     <Setter Property="Background" Value="{StaticResource StageBrush}" />
     <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
 
-  <!-- Type scale: 20 / 15 / 14 / 12.5, one family. -->
+  <!-- Type scale: title 15, body 13, caps heading 11; mono for numbers and paths. -->
   <Style Selector="TextBlock.title">
-    <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="TextBlock.heading">
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="TextBlock.group">
-    <Setter Property="FontSize" Value="12.5" />
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.group">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="1" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="TextBlock.secondary">
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="TextBlock.small">
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="12" />
   </Style>
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontSize" Value="12" />
   </Style>
   <Style Selector="TextBlock.number">
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{StaticResource PathFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
 
   <!-- Icons are open strokes, drawn at 16 x 16. -->
+  <!-- The status dot in the status bar: grey when idle, accent while working, then the result's color. -->
+  <Style Selector="Ellipse.status">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Ellipse.status.success"><Setter Property="Fill" Value="{StaticResource SuccessBrush}" /></Style>
+  <Style Selector="Ellipse.status.warning"><Setter Property="Fill" Value="{StaticResource WarningBrush}" /></Style>
+  <Style Selector="Ellipse.status.error"><Setter Property="Fill" Value="{StaticResource DangerBrush}" /></Style>
+  <Style Selector="Ellipse.status.busy"><Setter Property="Fill" Value="{StaticResource AccentBrush}" /></Style>
+
   <Style Selector="Path.icon">
     <Setter Property="Width" Value="16" />
     <Setter Property="Height" Value="16" />
@@ -50,216 +72,410 @@
 
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-    <Setter Property="CornerRadius" Value="6" />
-  </Style>
-  <Style Selector="Border.rule">
-    <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
   </Style>
 
-  <!-- Buttons: light blue for the one main action, outlined for the rest, plain text for small actions. -->
+  <!-- Buttons: no frame at rest, a frame under the pointer, the accent frame with keyboard focus. The one main
+       action is filled with the accent. -->
   <Style Selector="Button">
-    <Setter Property="CornerRadius" Value="5" />
-    <Setter Property="Padding" Value="14,7" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineHoverBrush}" />
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+  </Style>
+  <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource StageBrush}" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Padding" Value="22,10" />
+    <Setter Property="Foreground" Value="{StaticResource AccentInkBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="16,0" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentHoverColor}" />
-    <Setter Property="Foreground" Value="{StaticResource StageBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentInkBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
   <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentPressedColor}" />
-    <Setter Property="Foreground" Value="{StaticResource StageBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentInkBrush}" />
   </Style>
   <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#1D2A38" />
-    <Setter Property="Foreground" Value="#7F93A8" />
+    <Setter Property="Background" Value="{StaticResource AccentDeepBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
+
+  <!-- The new-version button: accent text on a deep accent ground, lighter under the pointer. -->
+  <Style Selector="Button.update">
+    <Setter Property="Background" Value="{StaticResource AccentDeepBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Padding" Value="10,0,12,0" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.update Path.icon">
+    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.update:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentMutedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.update:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentDeepBrush}" />
+  </Style>
+  <Style Selector="Button.update:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <!-- Kept for existing markup: the same quiet button. -->
   <Style Selector="Button.outline">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="#3A3E49" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Button.outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
-    <Setter Property="BorderBrush" Value="#4A4F5C" />
   </Style>
+
+  <!-- Small actions: accent text, no fill. -->
   <Style Selector="Button.text">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8,5" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="Button.text:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
-  <!-- Minimize, maximize and close in the window's top row. -->
+  <Style Selector="Button.link">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+
+  <!-- Icon buttons (remove, close, delete): no fill or frame at rest, a dim glyph; under the pointer a light
+       ground and a light glyph, pressed a lighter ground still; keyboard focus turns the glyph accent. -->
+  <Style Selector="Button.icon">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LineHoverBrush}" />
+  </Style>
+  <Style Selector="Button.icon:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <!-- The glyph's stroke follows the same states; it cannot read them from the content presenter. -->
+  <Style Selector="Button.icon Path.icon">
+    <Setter Property="Stroke" Value="{StaticResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Button.icon:pointerover Path.icon">
+    <Setter Property="Stroke" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.icon:focus-visible Path.icon">
+    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <!-- Minimize, maximize and close: square, the height of the header's buttons, centered with them. -->
   <Style Selector="Button.caption">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Width" Value="46" />
-    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="Button.caption Path">
     <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
-    <Setter Property="StrokeThickness" Value="1" />
+    <Setter Property="StrokeThickness" Value="1.4" />
+    <Setter Property="StrokeLineCap" Value="Round" />
   </Style>
   <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
   <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#C42B1C" />
-    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource DeepBrush}" />
   </Style>
   <Style Selector="Button.danger">
-    <Setter Property="Background" Value="#5A1C17" />
-    <Setter Property="Foreground" Value="#FFE1DD" />
+    <Setter Property="Background" Value="#3A2A20" />
+    <Setter Property="Foreground" Value="#F2B48A" />
   </Style>
   <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#702219" />
-    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="Background" Value="#3A2A20" />
+    <Setter Property="Foreground" Value="#F2B48A" />
+    <Setter Property="BorderBrush" Value="#F2B48A" />
   </Style>
 
   <!-- PoE 1 / PoE 2 switch: two radio buttons drawn as one segmented control. -->
   <Style Selector="RadioButton.segment">
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="Segment" Background="Transparent" Padding="14,6" CornerRadius="4">
-          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+        <Border Name="Segment" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="10,0" Height="26" CornerRadius="5">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Foreground="{TemplateBinding Foreground}" />
         </Border>
       </ControlTemplate>
     </Setter>
     <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="RadioButton.segment:pointerover /template/ Border#Segment">
-    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+  <Style Selector="RadioButton.segment:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
   <Style Selector="RadioButton.segment:checked">
-    <Setter Property="Foreground" Value="{StaticResource StageBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
   <Style Selector="RadioButton.segment:checked /template/ Border#Segment">
-    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Background" Value="{StaticResource AccentDeepBrush}" />
   </Style>
   <Style Selector="RadioButton.segment:focus-visible /template/ Border#Segment">
-    <Setter Property="BoxShadow" Value="0 0 0 2 #8CCBFF" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
 
-  <!-- A patch row: selecting it shows its settings; its toggle decides whether Apply uses it. -->
-  <Style Selector="RadioButton.patch">
+  <!-- A patch tile: clicking it shows its settings on the right; its switch decides whether Apply uses it. -->
+  <Style Selector="RadioButton.tile">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="Row" Background="Transparent" CornerRadius="5" Padding="12,9">
+        <Border Name="Tile" Background="{StaticResource PanelBrush}" BorderBrush="Transparent" BorderThickness="1"
+                CornerRadius="7" Padding="10,9,10,8" Height="68">
           <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="Stretch" />
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </Border>
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector="RadioButton.patch:pointerover /template/ Border#Row">
-    <Setter Property="Background" Value="#16181E" />
+  <Style Selector="RadioButton.tile:pointerover /template/ Border#Tile">
+    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
   </Style>
-  <Style Selector="RadioButton.patch:checked /template/ Border#Row">
+  <Style Selector="RadioButton.tile:checked /template/ Border#Tile">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
-  <Style Selector="RadioButton.patch:focus-visible /template/ Border#Row">
-    <Setter Property="BoxShadow" Value="inset 0 0 0 2 #8CCBFF" />
+  <Style Selector="RadioButton.tile:focus-visible /template/ Border#Tile">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
 
+  <!-- Switch: a 34 x 19 track with a 13 px knob. Off: grey track, grey knob on the left. On: ice-blue track,
+       dark knob on the right. No motion; keyboard focus draws an accent line round the track. -->
   <Style Selector="ToggleSwitch">
-    <Setter Property="OnContent" Value="" />
-    <Setter Property="OffContent" Value="" />
-    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- The two named panels are what ToggleSwitch drags the knob with. -->
+        <Border Name="Track" Width="34" Height="19" CornerRadius="9.5" Background="{StaticResource LineHoverBrush}"
+                BorderBrush="Transparent" BorderThickness="1" VerticalAlignment="Center">
+          <Panel Name="PART_SwitchKnob" Width="17" Height="17" HorizontalAlignment="Left">
+            <Panel Name="PART_MovingKnobs">
+              <Border Name="Knob" Width="13" Height="13" CornerRadius="6.5" HorizontalAlignment="Center"
+                      VerticalAlignment="Center" Background="{StaticResource SecondaryTextBrush}" />
+            </Panel>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleSwitch:pointerover /template/ Border#Track">
+    <Setter Property="Background" Value="#4A4D55" />
+  </Style>
+  <Style Selector="ToggleSwitch:pointerover /template/ Border#Knob">
+    <Setter Property="Background" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Border#Track">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked:pointerover /template/ Border#Track">
+    <Setter Property="Background" Value="{StaticResource AccentHoverColor}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Panel#PART_SwitchKnob">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Border#Knob">
+    <Setter Property="Background" Value="{StaticResource AccentInkBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:focus-visible /template/ Border#Track">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked:focus-visible /template/ Border#Track">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentInkBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:disabled">
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
 
   <Style Selector="TextBox">
-    <Setter Property="CornerRadius" Value="5" />
-    <Setter Property="SelectionBrush" Value="#664AA8FF" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="MinHeight" Value="31" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="SelectionBrush" Value="{StaticResource AccentMutedBrush}" />
     <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineHoverBrush}" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
   <Style Selector="TextBox.path">
     <Setter Property="FontFamily" Value="{StaticResource PathFont}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="18" />
   </Style>
 
-  <Style Selector="ScrollBar">
-    <Setter Property="AllowAutoHide" Value="True" />
+  <!-- Scroll bars, as in PoeCrafter. Always shown: hidden until hovered, there is nothing to tell where to point. -->
+  <Style Selector="ScrollViewer">
+    <Setter Property="AllowAutoHide" Value="False" />
   </Style>
-
-  <!-- Mod group chip, in the drop-label style of loot filters: the group's color as text and border over a
-       dark tint of the same hue. -->
-  <Style Selector="Border.chip">
-    <Setter Property="BorderThickness" Value="2" />
+  <!-- A list and a drop-down hand their own value to the scroll viewer in their template, over the style above. -->
+  <Style Selector="ComboBox">
+    <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
+  </Style>
+  <!-- A pill, not a block. -->
+  <Style Selector="ScrollBar /template/ Thumb">
     <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="Padding" Value="10,4" />
   </Style>
-  <Style Selector="Border.chip TextBlock">
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="FontSize" Value="12.5" />
+  <!-- Over a long list the thumb shrank to a dot: the track keeps it at least this long. -->
+  <Style Selector="ScrollBar:vertical /template/ Thumb">
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ Thumb">
+    <Setter Property="MinWidth" Value="32" />
+  </Style>
+  <!-- 4 px from the content (the bar's own track adds 2) and off the ends of what it scrolls; the edge gap comes from
+       the container's own padding, so a list keeps the same gap with or without a bar. -->
+  <Style Selector="ScrollViewer /template/ ScrollBar:vertical">
+    <Setter Property="Margin" Value="2,4,0,4" />
+  </Style>
+  <Style Selector="ScrollViewer /template/ ScrollBar:horizontal">
+    <Setter Property="Margin" Value="4,2,4,0" />
   </Style>
 
-  <!-- The game's item tooltip: near-black body, warm header, grey property line, rules between blocks. -->
+  <!-- The game's item tooltip: near-black body, warm header. -->
   <Style Selector="Border.tooltip">
     <Setter Property="Background" Value="#050505" />
     <Setter Property="BorderBrush" Value="#4A4236" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="16,10" />
-    <Setter Property="MinWidth" Value="240" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="TextBlock.tooltipline">
-    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="0,2" />
-  </Style>
-  <Style Selector="Border.tooltiprule">
-    <Setter Property="Height" Value="1" />
-    <Setter Property="Margin" Value="24,6" />
-    <Setter Property="Background" Value="#4A4236" />
+    <Setter Property="Margin" Value="0,1" />
   </Style>
 
-  <!-- Disabled secondary buttons recede instead of turning into grey slabs. -->
-  <Style Selector="Button.outline:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+  <!-- Disabled is 40% opacity. -->
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
   <Style Selector="Button.text:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="#5C616B" />
   </Style>
-  <!-- Icons inside a disabled button dim with its label. -->
-  <Style Selector="Button:disabled Path.icon">
+
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+  <!-- A menu in a flyout: rows reach the card's edge with a small inset. -->
+  <Style Selector="FlyoutPresenter.menu">
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="MinHeight" Value="31" />
+    <Setter Property="Height" Value="31" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+
+  <!-- Check box: a 16 px box on the deepest ground with a grey line; checked, it fills with the accent and shows
+       a dark tick. A lighter line under the pointer, a muted ring with keyboard focus. -->
+  <Style Selector="CheckBox">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+          <Border Name="Box" Width="16" Height="16" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
+                  Background="{StaticResource DeepBrush}" BorderBrush="{StaticResource LineHoverBrush}">
+            <Path Name="Tick" Data="M0,3.5 L2.8,6.3 L8,0.8" Stroke="{StaticResource AccentInkBrush}" StrokeThickness="1.8"
+                  StrokeLineCap="Round" StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsVisible="False" />
+          </Border>
+          <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" Margin="8,0,0,0" VerticalAlignment="Center"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="CheckBox:pointerover /template/ Border#Box">
+    <Setter Property="BorderBrush" Value="#5A5E66" />
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Border#Box">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="CheckBox:checked:pointerover /template/ Border#Box">
+    <Setter Property="Background" Value="{StaticResource AccentHoverColor}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentHoverColor}" />
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Path#Tick">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="CheckBox:focus-visible /template/ Border#Box">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="CheckBox:disabled">
     <Setter Property="Opacity" Value="0.4" />
-  </Style>
-
-  <!-- Group name on a mod line: a small drop label, so the group never depends on color alone. -->
-  <Style Selector="Border.chip.small">
-    <Setter Property="BorderThickness" Value="1.5" />
-    <Setter Property="Padding" Value="6,1" />
-  </Style>
-  <Style Selector="Border.chip.small TextBlock">
-    <Setter Property="FontSize" Value="11" />
-  </Style>
-
-  <Style Selector="Slider">
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
 </Styles>

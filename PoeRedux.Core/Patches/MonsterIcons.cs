@@ -114,8 +114,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     public override string Id => "monster-icons";
     public override string Name => "Monster Icons";
     public override string Description => "Monsters on the minimap";
-    public override PatchGroup Group => PatchGroup.MapAndCamera;
-    public override string SwitchHeader => "Shown";
 
     /// <summary>The game this patch was made for; the icon list comes from its tables.</summary>
     public PoeGame Game => game;
@@ -127,7 +125,6 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     public string? IconOf(string switchId) => _icons.GetValueOrDefault(switchId);
 
     /// <summary>The icon a switch shows until the player picks another one.</summary>
-    public static string? DefaultIconOf(string switchId) => DefaultIcons.GetValueOrDefault(switchId);
 
     public void SetIcon(string switchId, string icon)
     {

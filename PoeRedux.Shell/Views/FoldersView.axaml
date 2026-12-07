@@ -3,43 +3,45 @@
              xmlns:vm="using:PoeRedux.ViewModels"
              x:Class="PoeRedux.Views.FoldersView"
              x:DataType="vm:FoldersViewModel">
-  <Grid RowDefinitions="Auto,Auto,*">
-    <TextBlock Classes="secondary" TextWrapping="Wrap" Margin="0,0,0,12"
-               Text="A kept folder also keeps every folder whose name starts the same way." />
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+      <TextBlock Classes="group" Text="KEPT FOLDERS" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Kept.Count}" VerticalAlignment="Center" />
+    </Grid>
 
-    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,16">
-      <Grid ColumnDefinitions="*,Auto">
-        <AutoCompleteBox Text="{Binding NewFolder}" ItemsSource="{Binding Suggestions}" FilterMode="Contains"
-                         PlaceholderText="{Binding Root, StringFormat='{}{0}…'}" FontFamily="{StaticResource PathFont}"
-                         FontSize="13" MaxDropDownHeight="320" AutomationProperties.Name="Folder to keep" />
-        <Button Grid.Column="1" Classes="outline" Margin="8,0,0,0" Command="{Binding AddCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Path Classes="icon" Data="{StaticResource IconPlus}" />
-            <TextBlock Text="Keep folder" />
-          </StackPanel>
-        </Button>
-      </Grid>
-      <TextBlock Classes="muted" Text="{Binding FolderListNote}" IsVisible="{Binding FolderListNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    </StackPanel>
+    <!-- Every kept folder, by its full path. -->
+    <Border Grid.Row="1" Background="{StaticResource StageBrush}" CornerRadius="8" Padding="4">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Kept}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="kept" CornerRadius="6" Padding="8,3,2,3">
+                <Border.Styles>
+                  <Style Selector="Border.kept:pointerover">
+                    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+                  </Style>
+                </Border.Styles>
+                <Grid ColumnDefinitions="*,Auto">
+                  <SelectableTextBlock Text="{Binding}" FontFamily="{StaticResource PathFont}" FontSize="11.5"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Stop keeping this folder"
+                          AutomationProperties.Name="Stop keeping this folder"
+                          Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).RemoveCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Classes="icon" Data="{StaticResource IconClose}" StrokeThickness="1.3" />
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
 
-    <ScrollViewer Grid.Row="2">
-      <ItemsControl ItemsSource="{Binding Kept}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <Border Padding="0,3" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="*,Auto">
-                <SelectableTextBlock Text="{Binding}" FontFamily="{StaticResource PathFont}" FontSize="13"
-                                     VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Button Grid.Column="1" Classes="text" ToolTip.Tip="Stop keeping this folder"
-                        Command="{Binding $parent[UserControl].((vm:FoldersViewModel)DataContext).RemoveCommand}"
-                        CommandParameter="{Binding}">
-                  <Path Classes="icon" Data="{StaticResource IconClose}" />
-                </Button>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+      <TextBox Text="{Binding NewFolder}" Classes="path" PlaceholderText="{Binding Root, StringFormat='{}{0}…'}"
+               AutomationProperties.Name="Folder to keep" />
+      <Button Grid.Column="1" Margin="6,0,0,0" Content="Add" Command="{Binding AddCommand}" />
+    </Grid>
   </Grid>
 </UserControl>

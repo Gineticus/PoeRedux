@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PoeRedux.Views.Stepper">
+  <UserControl.Styles>
+    <Style Selector="Border#Field:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource LineHoverBrush}" />
+    </Style>
+    <Style Selector="Border#Field:focus-within">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.step:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- A number between a minus and a plus button, in a field. -->
+  <Border Name="Field" Height="30" CornerRadius="6" Background="{StaticResource DeepBrush}" BorderBrush="{StaticResource HairlineBrush}"
+          BorderThickness="1">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Button Name="Down" Grid.Column="0" Classes="text step" Width="28" MinHeight="28" Height="28" Padding="0"
+              HorizontalContentAlignment="Center" AutomationProperties.Name="Less">
+        <Path Data="M0,0 H8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeLineCap="Round" />
+      </Button>
+      <TextBlock Name="ValueText" Grid.Column="1" Classes="mono" FontSize="12" MinWidth="38" TextAlignment="Center"
+                 VerticalAlignment="Center" />
+      <Button Name="Up" Grid.Column="2" Classes="text step" Width="28" MinHeight="28" Height="28" Padding="0"
+              HorizontalContentAlignment="Center" AutomationProperties.Name="More">
+        <Path Data="M0,4 H8 M4,0 V8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeLineCap="Round" />
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

@@ -2,26 +2,29 @@
 
 ![Window](Images/window.png)
 
-PoeRedux edits the files of Path of Exile and Path of Exile 2 to change what the game shows: map mod colors, camera zoom, the minimap, and fog, particles and other visual noise. It keeps the original of every file it changes, and **Restore Original** puts them back.
+PoeRedux edits the files of Path of Exile and Path of Exile 2 to change what the game shows: map mod colors, camera zoom, the minimap and minimap icons, and weather, light, effects and other visual noise. It keeps the original of every file it changes, and **Restore original** puts them back.
 
 ## Patches
 
-| Patch | What it does | Game |
-|---|---|---|
-| Color Mods | Gives chosen map and waystone mods a group color: Dangerous, Annoying, Good, Great or Neutral. Group colors can be changed, and each mod line can move to another group or stay uncolored. The list is read from the game's own mod data, so it holds every line a map or waystone can roll. | both |
-| Monster Life Bars | Shows a life bar over every monster. | both |
-| Camera | Sets the default zoom, from 1.2 to 2.4. | both |
-| Minimap | Shows the whole minimap from the start. Its strength and the floor and edge colors can be changed. | both |
-| Atlas Fog | Removes the fog that hides the Atlas. | PoE 2 |
-| Environment | Turns off fog, screen fog, rain, clouds and other weather layers, each with its own switch. | both |
-| Light | Turns off sun and moon light, the light around your character, reflections and bounced light. | both |
-| Shadows | Turns off shadows. | both |
-| Screen Filters | Turns off dark screen edges, background blur and gray-out. | both |
-| Particles, Effects, Microtransactions | Remove particle, skill and shop effects. Boss mechanics, dangerous ground, portals, map devices and waypoints are kept, and the list of kept folders can be changed. | both |
-| Corpses | Hides bodies a second after monsters die. | PoE 1 |
-| Delirium | Removes the Delirium fog and its ash. | both |
-| Loading Screen | Hides the loading screen picture, tip and area name. | both |
-| Black Screen | Makes the game screen black. Experimental. | both |
+Click a patch to see its settings in the panel on the right; the switch turns it on or off.
+
+| Patch | What it does |
+|---|---|
+| Camera | Sets the starting zoom, from 1.2 to 10, and removes the game's own camera moves. Presets from 1.2 to 2.4 are one click away. |
+| Minimap | Shows the whole minimap from the start. How much of the unexplored map shows, and the floor and edge colors and opacity, can be changed. |
+| Color Mods | Gives chosen map and waystone mod lines a group color: Dangerous, Annoying, Good, Great or Neutral. Group colors can be changed, and each line can move to another group or stay uncolored. The list is read from the game's own mod data, so it holds every line a map or waystone can roll, plus strongbox, Expedition and altar lines in PoE 1. |
+| Monster Icons | Adds minimap icons to monsters by rarity, to bosses and to chosen objects: Breach chests, and in PoE 1 also Delve chests, Azmeri wisps and Bestiary beasts. Each switch can use any icon from the game's own icon sheet. |
+| Atlas Fog | Removes the fog that hides the Atlas. PoE 2 only. |
+| Monster Life Bars | Shows a life bar over every monster. |
+| Environment | Turns off fog, screen fog, rain, clouds and other weather layers, each with its own switch. |
+| Light | Turns off sun and moon light, the light around your character, reflections and bounced light. |
+| Shadows | Turns off shadows. |
+| Screen Filters | Turns off dark screen edges, background blur and gray-out. |
+| Delirium | Removes the Delirium fog and its ash. |
+| Corpses | Makes bodies vanish a second after monsters die. |
+| Particles, Effects, Microtransactions | Remove particle, skill, buff and shop effects. Boss mechanics, dangerous ground, portals, map devices and waypoints are kept, and the list of kept folders can be changed. |
+| Loading Screen | Hides the loading screen picture, tip and area name. |
+| Black Screen | Makes the game screen black. Experimental. |
 
 ## Installation
 
@@ -31,13 +34,15 @@ PoeRedux edits the files of Path of Exile and Path of Exile 2 to change what the
 
 ## Using it
 
-1. Choose the game, then the game file: `Content.ggpk` in the standalone client's folder, or `Bundles2\_.index.bin` in a Steam or Epic install.
-2. Turn on the patches you want. Click a patch to see and change its settings.
-3. Click **Apply**. Close the game first.
+1. Choose **PoE 1** or **PoE 2** at the top, then the game file with **Browse**: `Content.ggpk` in the standalone client's folder, or `Bundles2\_.index.bin` in a Steam or Epic install.
+2. Turn on the patches you want. **All on** above a column turns on, or off, the whole column.
+3. Close the game and click **Apply**.
 
 Apply always starts from the original files: a patch you turn off gets its files back on the next Apply, and changing a setting does not stack on the earlier result. A game update replaces patched files, so apply again after each update.
 
-Settings are saved in `%LOCALAPPDATA%\PoeRedux\settings.json`, and every Apply and Restore writes a log to `%LOCALAPPDATA%\PoeRedux\Logs` that you can attach to a bug report.
+The status bar at the bottom shows the progress of an Apply or Restore, then its result; otherwise it shows how many game files are patched. Its dot is green after a success, yellow after a warning and red after an error.
+
+Settings are saved in `%LOCALAPPDATA%\PoeRedux\settings.json`. Every Apply and Restore writes a log to `%LOCALAPPDATA%\PoeRedux\Logs`; attach it to a bug report.
 
 ## Backups
 
@@ -51,9 +56,9 @@ Before a patch changes a game file for the first time, PoeRedux copies the origi
     poe2.backup.json
 ```
 
-**Restore Original** writes the originals back and deletes the backup. If a game update replaced a file after PoeRedux changed it, that file is left as the update made it: its stored original belongs to the old game version.
+**Restore original** writes the originals back and deletes the backup. If a game update replaced a file after PoeRedux changed it, that file is left as the update made it: its stored original belongs to the old game version.
 
-Do not delete the backup while patches are applied: without it, Restore Original cannot undo them. On Steam, *Properties > Installed Files > Verify integrity of game files* replaces changed files with Steam's copies. `PackCheck.exe` in the standalone client does not: in a test on 18 Nov 2026 it left PoeRedux's changes in place.
+The trash button next to Restore original deletes the backup after asking. Do not delete it while patches are applied: without it, Restore original cannot undo them. On Steam, *Properties > Installed Files > Verify integrity of game files* replaces changed files with Steam's copies. In the standalone client, `PackCheck.exe` does the same.
 
 ## System requirements
 

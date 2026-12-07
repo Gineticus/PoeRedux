@@ -36,8 +36,8 @@ public partial class MainWindow : Window, IWindowServices
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || TryGetPlatformHandle()?.Handle is not { } hwnd)
             return;
-        var caption = 0x000F0C0B; // COLORREF of #0B0C0F
-        var text = 0x00ECECEC;
+        var caption = 0x001C1918; // COLORREF of #18191C
+        var text = 0x00F2EEEC;
         DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int)); // DWMWA_CAPTION_COLOR
         DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int)); // DWMWA_TEXT_COLOR
     }
@@ -113,7 +113,6 @@ public partial class MainWindow : Window, IWindowServices
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
-    public void ShowChanges(ChangesViewModel changes) => new ChangesWindow(changes).Show(this);
 
     public Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel) =>
         new ConfirmDialog(title, message, confirm, cancel).ShowDialog<bool>(this);

@@ -1,96 +1,180 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PoeRedux.ViewModels"
+             xmlns:views="using:PoeRedux.Views"
              x:Class="PoeRedux.Views.ColorModsView"
              x:DataType="vm:ColorModsViewModel">
-  <Grid RowDefinitions="Auto,*">
+  <UserControl.Styles>
+    <!-- A quiet chip: a control's own fill, a frame under the pointer. -->
+    <Style Selector="Button.modchip">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- The group picker at the end of a mod line. -->
+    <Style Selector="Button.grouppick">
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Width" Value="108" />
+      <Setter Property="Padding" Value="8,0,6,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.grouppick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.grouppick:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+    </Style>
+    <Style Selector="Button.grouppick:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.modchip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource HairlineBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <!-- The group menu: plain rows, a swatch and the name, a lighter ground under the pointer. -->
+    <Style Selector="Button.menuitem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.menuitem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
+    <Style Selector="Button.menuitem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DeepBrush}" />
+    </Style>
+    <Style Selector="Button.menuitem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.modline">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="6,5" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.modline:pointerover">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- Groups, as loot filter drop labels. Click one to change its color. -->
-    <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,18">
-      <ItemsControl ItemsSource="{Binding Groups}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:ModGroupViewModel">
-            <Button Padding="0" Margin="0,0,10,8" Background="Transparent" BorderThickness="0"
-                    ToolTip.Tip="Change the color of this group"
-                    AutomationProperties.Name="{Binding Name, StringFormat='{}{0} color'}">
-              <Border Classes="chip" BorderBrush="{Binding Brush}" Background="{Binding TintBrush}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" Foreground="{Binding Brush}" />
-                  <TextBlock Text="{Binding Count}" Foreground="{Binding Brush}" Opacity="0.8" FontWeight="Normal"
-                             FontFeatures="+tnum" />
+  <!-- Top to bottom: the preview, the groups, the search, then every mod line, which scrolls on its own. -->
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+
+    <!-- The preview: lines as the game prints them on the item. -->
+    <Border Grid.Row="0" Classes="tooltip" Margin="0,0,0,10">
+      <StackPanel>
+        <Border Background="#1A1714" Height="26" CornerRadius="5,5,0,0">
+          <TextBlock Text="{Binding ItemName}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="#D8CFC0" FontSize="12" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding PreviewLines}" Margin="12,8,12,10">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ModLineViewModel">
+              <TextBlock Classes="tooltipline" FontSize="11.5" Text="{Binding Text}" Foreground="{Binding Brush}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Groups: a swatch, the name and how many lines it colors. Click one to change its color. -->
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Groups}" Margin="0,0,0,4">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ModGroupViewModel">
+          <Button Classes="modchip" Margin="0,0,6,6" ToolTip.Tip="Change the color of this group"
+                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} color'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Count}" Classes="mono secondary" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding Name}" Classes="heading" />
+                  <views:ColorChooser Color="{Binding Color}" />
                 </StackPanel>
-              </Border>
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <StackPanel Spacing="10">
-                    <TextBlock Text="{Binding Name}" Classes="heading" />
-                    <ColorView Color="{Binding Color}" IsAlphaEnabled="False" IsAlphaVisible="False"
-                               IsColorPaletteVisible="False" IsAccentColorsVisible="False" />
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,24,340">
-      <!-- Every mod line the game has for maps or waystones, plus strongboxes, expeditions and altars. -->
-      <Grid Grid.Column="0" RowDefinitions="Auto,*">
-        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-          <TextBox Text="{Binding Search}" PlaceholderText="Search" />
-          <ComboBox Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
-                    MinWidth="140">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:LineFilter">
-                <TextBlock Text="{Binding Converter={x:Static vm:LabelConverter.Instance}}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
-        <ScrollViewer Grid.Row="1" Padding="0,0,12,0">
-          <StackPanel>
-            <TextBlock Classes="secondary" Margin="0,8" IsVisible="{Binding HasNoMatches}"
-                       Text="No mod line matches. Clear the search or show all lines." TextWrapping="Wrap" />
-            <ItemsControl ItemsSource="{Binding Categories}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:ModCategoryViewModel">
-                  <StackPanel Margin="0,4,0,10">
-                    <TextBlock Classes="group" Text="{Binding Title}" Margin="0,0,0,4" />
-                    <ItemsControl ItemsSource="{Binding Lines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ModLineViewModel">
-                          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,1">
-                            <CheckBox Grid.Column="0" IsChecked="{Binding IsOn}" VerticalAlignment="Center"
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+      <TextBox Text="{Binding Search}" PlaceholderText="Find a mod line" AutomationProperties.Name="Find a mod line" />
+      <ComboBox Grid.Column="1" Margin="6,0,0,0" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+                Width="112" VerticalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:LineFilter">
+            <TextBlock Text="{Binding Converter={x:Static vm:LabelConverter.Instance}}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <!-- Every mod line the game has for maps or waystones, plus strongboxes, expeditions and altars. -->
+    <Border Grid.Row="3" Background="{StaticResource StageBrush}" CornerRadius="8" Padding="4">
+      <ScrollViewer>
+        <StackPanel>
+          <TextBlock Classes="secondary" Margin="6,8" IsVisible="{Binding HasNoMatches}"
+                     Text="No mod line matches." TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Categories}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ModCategoryViewModel">
+                <StackPanel>
+                  <TextBlock Classes="group" Text="{Binding Title}" Margin="6,10,6,4" />
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ModLineViewModel">
+                        <Border Classes="modline">
+                          <Grid ColumnDefinitions="Auto,*,Auto">
+                            <CheckBox Grid.Column="0" IsChecked="{Binding IsOn}" VerticalAlignment="Center" Margin="0,0,10,0"
                                       AutomationProperties.Name="{Binding Text}" />
                             <Button Grid.Column="1" Classes="text" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left" Padding="4,4"
+                                    HorizontalContentAlignment="Left" Padding="0" MinHeight="0" VerticalAlignment="Center"
                                     Command="{Binding $parent[UserControl].((vm:ColorModsViewModel)DataContext).SelectLineCommand}"
                                     CommandParameter="{Binding}">
-                              <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" TextWrapping="Wrap" />
+                              <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" TextWrapping="Wrap"
+                                         FontSize="12" LineHeight="16" />
                             </Button>
-                            <Button Grid.Column="2" Margin="8,0,0,0" Padding="2" Classes="text" VerticalAlignment="Center"
-                                    ToolTip.Tip="{Binding Group.Name}"
+                            <Button Grid.Column="2" Classes="grouppick" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    ToolTip.Tip="Group"
                                     AutomationProperties.Name="{Binding Group.Name, StringFormat='Group: {0}'}">
-                              <Border Classes="chip small" BorderBrush="{Binding Group.Brush}" Background="{Binding Group.TintBrush}"
->
-                                <TextBlock Text="{Binding Group.Name}" Foreground="{Binding Group.Brush}" />
-                              </Border>
+                              <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Group.Brush}"
+                                        VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Group.Name}" Margin="6,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Path Grid.Column="2" Data="M0,0 L3,3 L6,0" Stroke="{StaticResource SecondaryTextBrush}"
+                                      StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" />
+                              </Grid>
                               <Button.Flyout>
-                                <Flyout Placement="LeftEdgeAlignedTop">
-                                  <ItemsControl ItemsSource="{Binding Groups}">
+                                <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="menu">
+                                  <ItemsControl ItemsSource="{Binding Groups}" Width="150">
                                     <ItemsControl.ItemTemplate>
                                       <DataTemplate x:DataType="vm:ModGroupViewModel">
-                                        <Button Classes="text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        <Button Classes="menuitem"
                                                 Command="{Binding $parent[Button].((vm:ModLineViewModel)DataContext).SetGroupCommand}"
                                                 CommandParameter="{Binding}">
-                                          <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <Border Width="12" Height="12" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Name}" Foreground="{Binding Brush}" FontWeight="SemiBold" />
+                                          <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                           </StackPanel>
                                         </Button>
                                       </DataTemplate>
@@ -100,40 +184,16 @@
                               </Button.Flyout>
                             </Button>
                           </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </ScrollViewer>
-      </Grid>
-
-      <!-- The preview: lines as the game prints them on the item. -->
-      <StackPanel Grid.Column="2" Spacing="10">
-        <Border Classes="tooltip" Padding="0">
-          <StackPanel>
-            <Border Background="#1A1712" BorderBrush="#4A4236" BorderThickness="0,0,0,1" Padding="8,7">
-              <TextBlock Text="{Binding ItemName}" HorizontalAlignment="Center" Foreground="#E0D5BD" FontSize="16" />
-            </Border>
-            <StackPanel Margin="14,8,14,12">
-              <TextBlock Classes="tooltipline" Text="{Binding TierLine}" Foreground="#7F7F7F" />
-              <Border Classes="tooltiprule" />
-              <ItemsControl ItemsSource="{Binding PreviewLines}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ModLineViewModel">
-                    <TextBlock Classes="tooltipline" Text="{Binding Text}" Foreground="{Binding Brush}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </StackPanel>
-        </Border>
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Lines without a check mark keep the game's own blue." />
-      </StackPanel>
-    </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
   </Grid>
 </UserControl>

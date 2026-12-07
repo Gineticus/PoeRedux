@@ -6,7 +6,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="PoE Redux"
         Icon="avares://PoeRedux/Assets/icon.ico"
-        Width="1240" Height="800" MinWidth="1120" MinHeight="660"
+        Width="1100" Height="720" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True">
@@ -18,55 +18,74 @@
     <DataTemplate DataType="vm:MonsterIconsViewModel"><views:MonsterIconsView /></DataTemplate>
     <DataTemplate DataType="vm:SwitchesViewModel"><views:SwitchesView /></DataTemplate>
     <DataTemplate DataType="vm:FoldersViewModel"><views:FoldersView /></DataTemplate>
-    <DataTemplate DataType="vm:InfoViewModel"><Panel /></DataTemplate>
+    <DataTemplate DataType="vm:InfoViewModel">
+      <TextBlock Classes="secondary" Text="This patch has no settings." Margin="0,4,0,0" />
+    </DataTemplate>
   </Window.DataTemplates>
 
-  <Grid RowDefinitions="52,Auto,*,Auto">
+  <Window.Styles>
+    <!-- A tile's name and summary dim while its patch is off. -->
+    <Style Selector="TextBlock.tilename">
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.tilename.off">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.tilesummary">
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.tilesummary.off">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+    </Style>
+    <!-- The settings of a patch that is off stay visible and editable, but recede. -->
+    <Style Selector="ContentControl.settings.off">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+  </Window.Styles>
 
-    <!-- Title bar: game, game file and the window's buttons. Its empty part moves the window. -->
-    <Border Grid.Row="0" Background="Transparent" PointerPressed="OnTitleBarPressed" DoubleTapped="OnTitleBarDoubleTapped"
-            BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto">
-        <!-- The game file path takes the width left over. The window is grabbed and moved around the controls. -->
-        <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,0,12,0" IsEnabled="{Binding IsIdle}">
-          <Border Grid.Column="0" Margin="0,0,16,0" Padding="3" CornerRadius="6" VerticalAlignment="Center"
-                  Background="{StaticResource PanelBrush}">
-            <StackPanel Orientation="Horizontal" Spacing="2">
-              <RadioButton Classes="segment" GroupName="game" Content="PoE 1" IsChecked="{Binding IsPoe1}"
-                           ToolTip.Tip="Path of Exile" />
-              <RadioButton Classes="segment" GroupName="game" Content="PoE 2" IsChecked="{Binding IsPoe2}"
-                           ToolTip.Tip="Path of Exile 2" />
-            </StackPanel>
-          </Border>
+  <Grid RowDefinitions="48,*,48">
 
-          <Grid Grid.Column="1" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-            <TextBox Classes="path" Text="{Binding GamePath}" VerticalContentAlignment="Center"
-                     PlaceholderText="Content.ggpk or Bundles2\_.index.bin"
-                     ToolTip.Tip="{Binding PathProblem}" />
-            <Button Grid.Column="1" Classes="outline" Margin="8,0,0,0" Command="{Binding BrowseCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Path Classes="icon" Data="{StaticResource IconFolder}" />
-                <TextBlock Text="Browse" />
-              </StackPanel>
-            </Button>
-          </Grid>
+    <!-- Header: game, game file and the window's buttons. Its empty part moves the window. -->
+    <Border Grid.Row="0" Background="Transparent" PointerPressed="OnTitleBarPressed" DoubleTapped="OnTitleBarDoubleTapped">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="16,0">
+        <Border Grid.Column="0" Margin="0,0,10,0" Padding="3" CornerRadius="8" VerticalAlignment="Center"
+                Background="{StaticResource DeepBrush}" IsEnabled="{Binding IsIdle}">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <RadioButton Classes="segment" GroupName="game" Content="PoE 1" IsChecked="{Binding IsPoe1}"
+                         ToolTip.Tip="Path of Exile" />
+            <RadioButton Classes="segment" GroupName="game" Content="PoE 2" IsChecked="{Binding IsPoe2}"
+                         ToolTip.Tip="Path of Exile 2" />
+          </StackPanel>
+        </Border>
 
-          <Button Grid.Column="2" Classes="text" Margin="12,0,0,0" VerticalAlignment="Center"
-                  IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  Command="{Binding OpenUpdateCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Path Classes="icon" Data="{StaticResource IconArrowUp}" Stroke="{StaticResource SuccessBrush}" />
-              <TextBlock Text="{Binding UpdateText}" Foreground="{StaticResource SuccessBrush}" />
-            </StackPanel>
-          </Button>
-        </Grid>
+        <TextBox Grid.Column="1" Classes="path" Text="{Binding GamePath}" VerticalAlignment="Center"
+                 VerticalContentAlignment="Center" IsEnabled="{Binding IsIdle}"
+                 PlaceholderText="Content.ggpk or Bundles2\_.index.bin"
+                 ToolTip.Tip="{Binding PathProblem}" />
+        <Button Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding BrowseCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{StaticResource IconFolder}" />
+            <TextBlock Text="Browse" />
+          </StackPanel>
+        </Button>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,1">
+        <!-- A new version: a quiet accent button beside Browse that opens the download. -->
+        <Button Grid.Column="3" Classes="update" Margin="6,0,0,0" VerticalAlignment="Center"
+                IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Command="{Binding OpenUpdateCommand}" ToolTip.Tip="Download the new version">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Path Classes="icon" Data="{StaticResource IconArrowUp}" />
+            <TextBlock Text="{Binding UpdateText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" Margin="10,0,0,0" VerticalAlignment="Center">
           <Button Classes="caption" Click="OnMinimizeClick" ToolTip.Tip="Minimize">
-            <Path Data="M0,0.5 H10" />
+            <Path Data="M0,0.5 H11" />
           </Button>
           <Button Name="MaximizeButton" Classes="caption" Click="OnMaximizeClick" ToolTip.Tip="Maximize">
-            <Path Name="MaximizeIcon" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+            <Path Name="MaximizeIcon" Data="M0.5,0.5 H10.5 V10.5 H0.5 Z" />
           </Button>
           <Button Classes="caption close" Click="OnCloseClick" ToolTip.Tip="Close">
             <Path Data="M0,0 L10,10 M10,0 L0,10" />
@@ -75,62 +94,43 @@
       </Grid>
     </Border>
 
-    <!-- Result of the last apply or restore. -->
-    <Border Grid.Row="1" Margin="16,12,16,0" Padding="14,10" CornerRadius="6"
-            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
-            Background="{StaticResource PanelBrush}" BorderThickness="1"
-            Classes.success="{Binding Notice.IsSuccess, FallbackValue=False}"
-            Classes.warning="{Binding Notice.IsWarning, FallbackValue=False}"
-            Classes.error="{Binding Notice.IsError, FallbackValue=False}">
-      <Border.Styles>
-        <Style Selector="Border.success"><Setter Property="BorderBrush" Value="#2F5A2A" /></Style>
-        <Style Selector="Border.warning"><Setter Property="BorderBrush" Value="#6B5420" /></Style>
-        <Style Selector="Border.error"><Setter Property="BorderBrush" Value="#7A2C25" /></Style>
-      </Border.Styles>
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <Panel Grid.Column="0" Margin="0,2,12,0" VerticalAlignment="Top">
-          <Path Classes="icon" Data="{StaticResource IconCheck}" Stroke="{StaticResource SuccessBrush}"
-                IsVisible="{Binding Notice.IsSuccess, FallbackValue=False}" />
-          <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{StaticResource WarningBrush}"
-                IsVisible="{Binding Notice.IsWarning, FallbackValue=False}" />
-          <Path Classes="icon" Data="{StaticResource IconWarning}" Stroke="{StaticResource DangerBrush}"
-                IsVisible="{Binding Notice.IsError, FallbackValue=False}" />
-        </Panel>
-        <SelectableTextBlock Grid.Column="1" Text="{Binding Notice.Text, FallbackValue=''}" TextWrapping="Wrap"
-                             VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="text" Content="Open log" Margin="12,0,0,0" VerticalAlignment="Top"
-                Command="{Binding OpenLogCommand}"
-                IsVisible="{Binding Notice.LogPath, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
-        <Button Grid.Column="3" Classes="text" Margin="4,0,0,0" VerticalAlignment="Top"
-                Command="{Binding DismissNoticeCommand}" ToolTip.Tip="Hide">
-          <Path Classes="icon" Data="{StaticResource IconClose}" />
-        </Button>
-      </Grid>
-    </Border>
-
-    <!-- Patches on the left, the chosen patch's settings on the right. -->
-    <Grid Grid.Row="2" ColumnDefinitions="400,*" Margin="0,8,0,0">
-      <ScrollViewer Grid.Column="0" Padding="12,4,12,16" IsEnabled="{Binding IsIdle}">
+    <!-- Patch tiles in three category columns on the left, the chosen patch's settings on the right. -->
+    <Grid Grid.Row="1" ColumnDefinitions="*,360" Margin="16,0,16,16">
+      <ScrollViewer Grid.Column="0" Margin="0,0,8,0" IsEnabled="{Binding IsIdle}">
         <ItemsControl ItemsSource="{Binding Groups}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PatchGroupViewModel">
-              <StackPanel Margin="0,10,0,6">
-                <TextBlock Classes="group" Text="{Binding Title}" Margin="12,0,0,6" />
+              <StackPanel Spacing="5" Margin="0,0,10,0">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" Height="24" Margin="2,0,0,0">
+                  <TextBlock Grid.Column="0" Classes="group" Text="{Binding Title}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Count}" Margin="8,0,0,0"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="3" Classes="text link" Content="{Binding AllLabel}"
+                          Command="{Binding ToggleAllCommand}" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PatchItemViewModel">
-                      <RadioButton Classes="patch" GroupName="patches" IsChecked="{Binding IsCurrent}"
+                      <RadioButton Classes="tile" GroupName="patches" IsChecked="{Binding IsCurrent}"
                                    AutomationProperties.Name="{Binding Name}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                          <ToggleSwitch Grid.Column="0" IsChecked="{Binding IsSelected}" Margin="0,0,10,0"
-                                        VerticalAlignment="Center"
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,*">
+                          <TextBlock Grid.Row="0" Grid.Column="0" Classes="tilename" Classes.off="{Binding !IsSelected}"
+                                     Text="{Binding Name}" VerticalAlignment="Center" />
+                          <ToggleSwitch Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" IsChecked="{Binding IsSelected}"
+                                        VerticalAlignment="Top" Margin="8,0,0,0"
                                         AutomationProperties.Name="{Binding Name, StringFormat='Use {0}'}" />
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Description}" Classes="muted" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="2" Text="{Binding Summary}" Classes="muted number"
-                                     VerticalAlignment="Center" Margin="10,0,0,0" />
+                          <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" Text="{Binding Description}"
+                                     TextTrimming="CharacterEllipsis" Margin="0,-1,0,0" />
+                          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="mono tilesummary"
+                                     Classes.off="{Binding !IsSelected}" Text="{Binding Summary}"
+                                     VerticalAlignment="Bottom" />
                         </Grid>
                       </RadioButton>
                     </DataTemplate>
@@ -142,50 +142,59 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <Border Grid.Column="1" Classes="panel" Margin="0,6,16,16" Padding="24,20" IsEnabled="{Binding IsIdle}">
-        <Grid RowDefinitions="Auto,*">
-          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="title" Text="{Binding Current.Name, FallbackValue=''}" />
-              <TextBlock Classes="secondary" Text="{Binding Current.Notes, FallbackValue=''}" TextWrapping="Wrap" MaxWidth="720"
-                         HorizontalAlignment="Left" />
-            </StackPanel>
-            <Button Grid.Column="1" Classes="text" Content="Reset to defaults" VerticalAlignment="Top"
+      <Border Grid.Column="1" Classes="panel" Padding="16,12,16,16" IsEnabled="{Binding IsIdle}">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="30">
+            <TextBlock Classes="title" Text="{Binding Current.Name, FallbackValue=''}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="1" Classes="text link" Content="Reset" VerticalAlignment="Center" Margin="0,0,6,0"
                     Command="{Binding Current.Settings.ResetCommand, FallbackValue={x:Null}}"
                     IsVisible="{Binding Current.Settings.CanReset, FallbackValue=False}" />
+            <ToggleSwitch Grid.Column="2" IsChecked="{Binding Current.IsSelected, FallbackValue=False}"
+                          VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding Current.Name, StringFormat='Use {0}', FallbackValue=''}" />
           </Grid>
-          <ContentControl Grid.Row="1" Content="{Binding Current.Settings, FallbackValue={x:Null}}" />
+          <TextBlock Grid.Row="1" Classes="muted" Text="{Binding Current.Notes, FallbackValue=''}" TextWrapping="Wrap"
+                     LineHeight="17" Margin="0,4,0,12" />
+          <ContentControl Grid.Row="2" Classes="settings" Classes.off="{Binding !Current.IsSelected, FallbackValue=False}"
+                          Content="{Binding Current.Settings, FallbackValue={x:Null}}" />
         </Grid>
       </Border>
     </Grid>
 
-    <!-- Backup state and the two actions that change game files. -->
-    <Border Grid.Row="3" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="16,12">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
-        <TextBlock Grid.Column="0" Text="{Binding BackupText}" Classes="secondary number" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="outline" Margin="16,0,0,0" Command="{Binding RestoreCommand}"
+    <!-- Status bar: backup state, progress, and the actions that change game files. -->
+    <Border Grid.Row="2" Background="{StaticResource DeepBrush}" Padding="16,0">
+      <Grid ColumnDefinitions="200,*,Auto,Auto,Auto">
+        <!-- Status: a dot colored by state, then the running stage, the last result or the backup state. -->
+        <Grid Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+          <Ellipse Grid.Column="0" Classes="status" Classes.busy="{Binding IsBusy}"
+                   Classes.success="{Binding StatusKind, Converter={x:Static vm:EqualsConverter.Instance}, ConverterParameter=success}"
+                   Classes.warning="{Binding StatusKind, Converter={x:Static vm:EqualsConverter.Instance}, ConverterParameter=warning}"
+                   Classes.error="{Binding StatusKind, Converter={x:Static vm:EqualsConverter.Instance}, ConverterParameter=error}" />
+          <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="number secondary" Margin="10,0,0,0"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
+        </Grid>
+        <!-- The bar starts at a fixed place, past the longest stage text, so the text never resizes it. -->
+        <ProgressBar Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding IsBusy}"
+                     Value="{Binding Progress}" Maximum="{Binding ProgressMax}"
+                     IsIndeterminate="{Binding ProgressIsIndeterminate}" Height="4" MinHeight="4"
+                     Foreground="{StaticResource AccentBrush}" />
+
+        <Button Grid.Column="2" Margin="16,0,6,0" VerticalAlignment="Center" Padding="0" Width="34"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Command="{Binding DeleteBackupCommand}" ToolTip.Tip="Delete the backup"
+                AutomationProperties.Name="Delete the backup">
+          <Path Classes="icon" Data="{StaticResource IconTrash}" />
+        </Button>
+        <Button Grid.Column="3" VerticalAlignment="Center" Command="{Binding RestoreCommand}"
                 ToolTip.Tip="Puts the backed-up originals back into the game and deletes the backup">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{StaticResource IconRestore}" />
-            <TextBlock Text="Restore Original" />
+            <TextBlock Text="Restore original" />
           </StackPanel>
         </Button>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0" Spacing="2">
-          <Button Classes="text" Content="View changes" Command="{Binding ViewChangesCommand}" />
-          <Button Classes="text" Command="{Binding DeleteBackupCommand}" ToolTip.Tip="Delete the backup"
-                  AutomationProperties.Name="Delete the backup">
-            <Path Classes="icon" Data="{StaticResource IconTrash}" />
-          </Button>
-        </StackPanel>
-
-        <StackPanel Grid.Column="3" Margin="24,0" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding IsBusy}">
-          <TextBlock Text="{Binding Stage}" Classes="secondary number" />
-          <ProgressBar Value="{Binding Progress}" Maximum="{Binding ProgressMax}"
-                       IsIndeterminate="{Binding ProgressIsIndeterminate}" Height="4" MinHeight="4"
-                       Foreground="{StaticResource AccentBrush}" />
-        </StackPanel>
-
-        <Button Grid.Column="4" Classes="primary" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}"
+        <Button Grid.Column="4" Classes="primary" Margin="6,0,0,0" VerticalAlignment="Center"
+                Content="{Binding ApplyText}" Command="{Binding ApplyCommand}"
                 HotKey="Ctrl+Enter" ToolTip.Tip="{Binding PathProblem}" />
       </Grid>
     </Border>

@@ -9,7 +9,6 @@ public class AtlasFog : IPatch
     public string Id => "atlas-fog";
     public string Name => "Atlas Fog";
     public string Description => "No fog over the Atlas";
-    public PatchGroup Group => PatchGroup.MapAndCamera;
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {

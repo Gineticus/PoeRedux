@@ -9,7 +9,6 @@ namespace PoeRedux.ViewModels;
 
 public sealed partial class ModGroupViewModel : ObservableObject
 {
-    private static readonly Color Stage = Color.Parse("#0B0C0F");
     private readonly ModColorGroup _group;
     private readonly Action _changed;
 
@@ -31,36 +30,16 @@ public sealed partial class ModGroupViewModel : ObservableObject
 
     public IBrush Brush => new SolidColorBrush(Color);
 
-    /// <summary>The group color mixed into the stage, as the chip background.</summary>
-    public IBrush TintBrush => new SolidColorBrush(Mix(Color, Stage, 0.16));
-
-    public string Hex
-    {
-        get => _group.Color.Hex;
-        set
-        {
-            if (Rgb.TryParse(value, out var rgb))
-                Color = ToColor(rgb);
-        }
-    }
-
     partial void OnColorChanged(Color value)
     {
         _group.Color = new Rgb(value.R, value.G, value.B);
         OnPropertyChanged(nameof(Brush));
-        OnPropertyChanged(nameof(TintBrush));
-        OnPropertyChanged(nameof(Hex));
         _changed();
     }
 
     public void Reload() => Color = ToColor(_group.Color);
 
     private static Color ToColor(Rgb rgb) => Color.FromRgb(rgb.R, rgb.G, rgb.B);
-
-    private static Color Mix(Color a, Color b, double amount) => Color.FromRgb(
-        (byte)(a.R * amount + b.R * (1 - amount)),
-        (byte)(a.G * amount + b.G * (1 - amount)),
-        (byte)(a.B * amount + b.B * (1 - amount)));
 }
 
 public sealed partial class ModLineViewModel : ObservableObject
@@ -126,7 +105,8 @@ public sealed partial class ModLineViewModel : ObservableObject
 
 public sealed class ModCategoryViewModel(string title, IReadOnlyList<ModLineViewModel> lines)
 {
-    public string Title { get; } = title;
+    /// <summary>Set in capitals, as section headings are.</summary>
+    public string Title { get; } = title.ToUpperInvariant();
     public IReadOnlyList<ModLineViewModel> Lines { get; } = lines;
 }
 
@@ -165,7 +145,6 @@ public sealed partial class ColorModsViewModel : SettingsViewModel
 
     public string TierLine { get; }
 
-    public int TotalLines => Lines.Count;
     public int ColoredLines => Lines.Count(l => l.IsOn);
     public override string Summary => $"{ColoredLines} lines";
 
@@ -223,24 +202,19 @@ public sealed partial class ColorModsViewModel : SettingsViewModel
         RebuildPreview();
     }
 
-    // The tooltip preview: the selected line, then one colored line per group, the way the game prints them.
+    // The tooltip preview: a red (Dangerous) line and a standard, uncolored one. A picked line takes the place of the
+    // one like it: a colored pick replaces the red line, an uncolored pick the standard one.
     private void RebuildPreview()
     {
         foreach (var g in Groups)
             g.Count = Lines.Count(l => l.IsOn && l.Group == g);
-        var lines = new List<ModLineViewModel>();
-        if (SelectedLine is not null)
-            lines.Add(SelectedLine);
-        foreach (var group in Groups)
-        {
-            if (Lines.FirstOrDefault(l => l.IsOn && l.Group == group && !lines.Contains(l)) is { } line)
-                lines.Add(line);
-        }
-        if (Lines.FirstOrDefault(l => !l.IsOn && !lines.Contains(l)) is { } plain)
-            lines.Add(plain);
+        var colored = SelectedLine is { IsOn: true } ? SelectedLine
+            : Lines.FirstOrDefault(l => l.IsOn && l.Group.Id == ModColorDefaults.Dangerous) ?? Lines.FirstOrDefault(l => l.IsOn);
+        var plain = SelectedLine is { IsOn: false } ? SelectedLine : Lines.FirstOrDefault(l => !l.IsOn);
         PreviewLines.Clear();
-        foreach (var line in lines.Take(7))
-            PreviewLines.Add(line);
+        foreach (var line in new[] { colored, plain })
+            if (line is not null)
+                PreviewLines.Add(line);
     }
 
     public override void Reload()

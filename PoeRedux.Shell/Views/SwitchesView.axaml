@@ -3,24 +3,25 @@
              xmlns:vm="using:PoeRedux.ViewModels"
              x:Class="PoeRedux.Views.SwitchesView"
              x:DataType="vm:SwitchesViewModel">
-  <!-- The list can be longer than the panel: it scrolls on its own, with room for the scroll bar. -->
-  <ScrollViewer Padding="0,0,12,0">
-  <StackPanel Spacing="6" MaxWidth="520" HorizontalAlignment="Left">
+  <Grid RowDefinitions="Auto,*">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-      <TextBlock Grid.Column="1" Classes="group" Text="{Binding Header}" Margin="0,0,6,0" />
+      <TextBlock Classes="group" Text="{Binding Header}" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Summary}" VerticalAlignment="Center" />
     </Grid>
-    <ItemsControl ItemsSource="{Binding Switches}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:SwitchItemViewModel">
-          <Border Padding="0,6" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
-              <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" />
-            </Grid>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-  </StackPanel>
-  </ScrollViewer>
+    <!-- The list can be longer than the panel: it scrolls on its own, with room for the scroll bar. -->
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl ItemsSource="{Binding Switches}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SwitchItemViewModel">
+            <Border MinHeight="40" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

@@ -3,15 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace PoeRedux.Patches;
 
-/// <summary>Where a patch is listed.</summary>
-public enum PatchGroup
-{
-    Readability,
-    MapAndCamera,
-    VisualNoise,
-    Experimental,
-}
-
 public interface IPatch
 {
     /// <summary>Stable key for saved settings. Never shown and never changed once released.</summary>
@@ -19,7 +10,6 @@ public interface IPatch
 
     string Name { get; }
     string Description { get; }
-    PatchGroup Group { get; }
 
     /// <summary>
     /// Adds the files this patch changes to <paramref name="plan"/>. Called once per run with a fresh tree.

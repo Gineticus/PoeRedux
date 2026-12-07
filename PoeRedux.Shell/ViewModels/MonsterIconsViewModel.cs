@@ -48,9 +48,6 @@ public sealed partial class IconChoiceViewModel : ObservableObject
     public Bitmap? Picture => _owner.Find(Name)?.Picture;
     public bool HasPicture => Picture is not null;
 
-    private string DefaultName => MonsterIcons.DefaultIconOf(_switchId) ?? "";
-    public string DefaultLabel => $"Use default ({DefaultName})";
-    public bool IsDefault => Name == DefaultName;
 
     /// <summary>Loading, a missing game file or a read error, as the picker shows it.</summary>
     public string? Note => _owner.IconsNote;
@@ -82,39 +79,25 @@ public sealed partial class IconChoiceViewModel : ObservableObject
         _owner.IconChanged();
     }
 
-    [RelayCommand]
-    private void UseDefault()
-    {
-        _owner.Patch.SetIcon(_switchId, DefaultName);
-        Refresh();
-        _owner.IconChanged();
-    }
-
     public void Refresh()
     {
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Picture));
         OnPropertyChanged(nameof(HasPicture));
-        OnPropertyChanged(nameof(IsDefault));
         OnPropertyChanged(nameof(Note));
         OnPropertyChanged(nameof(Matches));
         OnPropertyChanged(nameof(HasNoMatches));
     }
 }
 
-/// <summary>A heading of Monster Icons and the switches under it; every heading but the monsters' starts folded.</summary>
-public sealed partial class IconSectionViewModel(string title, IReadOnlyList<SwitchItemViewModel> switches, bool isOpen) : ObservableObject
+/// <summary>A heading of Monster Icons and the switches under it.</summary>
+public sealed partial class IconSectionViewModel(string title, IReadOnlyList<SwitchItemViewModel> switches) : ObservableObject
 {
-    public string Title { get; } = title;
+    public string Title { get; } = title.ToUpperInvariant();
     public IReadOnlyList<SwitchItemViewModel> Switches { get; } = switches;
 
-    /// <summary>The monsters' heading is a plain list; the others fold.</summary>
-    public bool IsFoldable { get; } = !isOpen;
-
-    [ObservableProperty] public partial bool IsOpen { get; set; } = isOpen;
-
-    /// <summary>How many of the heading's switches are on, shown next to a folded heading.</summary>
-    public string Count => $"{Switches.Count(s => s.IsOn)} of {Switches.Count}";
+    /// <summary>How many of the heading's switches are on.</summary>
+    public string Count => $"{Switches.Count(s => s.IsOn)}/{Switches.Count}";
 
     public void Refresh() => OnPropertyChanged(nameof(Count));
 }
@@ -136,12 +119,12 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
         }).ToList();
         Sections = Switches
             .GroupBy(s => patch.SectionOf(s.Id))
-            .Select(g => new IconSectionViewModel(g.Key, g.ToList(), isOpen: g.Key == MonsterIcons.MonstersSection))
+            .OrderBy(g => g.Key == MonsterIcons.BeastsSection)
+            .Select(g => new IconSectionViewModel(g.Key, g.ToList()))
             .ToList();
     }
 
     public new MonsterIcons Patch { get; }
-    public string Header => Patch.SwitchHeader;
     public IReadOnlyList<SwitchItemViewModel> Switches { get; }
 
     /// <summary>The switches under their headings: monsters first and open, then each kind of object.</summary>
@@ -192,8 +175,12 @@ public sealed partial class MonsterIconsViewModel : SettingsViewModel
         try
         {
             var game = Patch.Game;
-            var (pictures, problem) = await Task.Run(() => MinimapIconPictures.Read(path, game));
-            var icons = pictures.Select(p => new IconViewModel(p.Name, ToBitmap(p.Rgba), p.Rgba is { } px && IsTransparent(px))).ToList();
+            // The pictures are turned into bitmaps off the window's thread too: there are hundreds of them.
+            var (icons, problem) = await Task.Run(() =>
+            {
+                var (pictures, problem) = MinimapIconPictures.Read(path, game);
+                return (pictures.Select(p => new IconViewModel(p.Name, ToBitmap(p.Rgba), p.Rgba is { } px && IsTransparent(px))).ToList(), problem);
+            });
             Icons = icons;
             _byName = icons.GroupBy(i => i.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             _loadedFor = path;

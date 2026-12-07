@@ -1,7 +1,6 @@
 using LibBundle3.Nodes;
 using PoeRedux.Helpers;
 using PoeRedux.Models;
-using PoeRedux.Services;
 using System.Text.RegularExpressions;
 
 namespace PoeRedux.Patches;
@@ -36,7 +35,7 @@ public sealed partial class MonsterIcons
         string? OpenState = null, string[]? Ends = null, string[]? EndFiles = null, string[]? BaseLooks = null);
 
     public const string MonstersSection = "Monsters";
-    private const string BeastsSection = "Bestiary beasts";
+    public const string BeastsSection = "Bestiary beasts";
     private const string ChestsSection = "Chests";
     private const string AzmeriSection = "Azmeri";
 

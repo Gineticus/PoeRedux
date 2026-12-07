@@ -79,47 +79,4 @@ public static class GameIndex
             p => index.TryGetFile(p, out var record) ? record.Read().ToArray() : null,
             StringComparer.Ordinal);
     }
-
-    public static List<string> ListFolders(string path, string root)
-    {
-        try
-        {
-            return ReadFolders(path, root);
-        }
-        finally
-        {
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static List<string> ReadFolders(string path, string root)
-    {
-        var prefix = root.TrimEnd('/') + "/";
-        var folders = new SortedSet<string>(StringComparer.Ordinal);
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (path.EndsWith(".ggpk", StringComparison.OrdinalIgnoreCase))
-        {
-            using var ggpk = new BundledGGPK(stream, false, false);
-            Collect(ggpk.Index);
-        }
-        else
-        {
-            using var index = new LibBundle3.Index(stream, false, false, new LibBundle3.DriveBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!));
-            Collect(index);
-        }
-        return [.. folders];
-
-        void Collect(LibBundle3.Index index)
-        {
-            index.ParsePaths();
-            foreach (var file in index.Files.Values)
-            {
-                if (file.Path is not { } p || !p.StartsWith(prefix, StringComparison.Ordinal))
-                    continue;
-                for (var slash = p.IndexOf('/', prefix.Length); slash > 0; slash = p.IndexOf('/', slash + 1))
-                    folders.Add(p[..slash]);
-            }
-        }
-    }
 }

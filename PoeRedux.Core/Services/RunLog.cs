@@ -17,13 +17,7 @@ public sealed class RunLog : IDisposable
 
     private readonly StreamWriter? _writer;
 
-    private RunLog(string path, StreamWriter? writer)
-    {
-        FilePath = path;
-        _writer = writer;
-    }
-
-    public string FilePath { get; }
+    private RunLog(StreamWriter? writer) => _writer = writer;
 
     /// <summary>Starts a log. Logging never stops an apply: if the file cannot be written, lines are dropped.</summary>
     public static RunLog Start(string action, string game)
@@ -40,7 +34,7 @@ public sealed class RunLog : IDisposable
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        var log = new RunLog(path, writer);
+        var log = new RunLog(writer);
         log.Line($"PoE Redux {typeof(RunLog).Assembly.GetName().Version}, {action}, {game}");
         return log;
     }

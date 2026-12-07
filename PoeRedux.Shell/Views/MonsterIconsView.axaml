@@ -6,18 +6,18 @@
   <UserControl.Styles>
     <!-- The icon button in a switch row: the picked icon at minimap size. -->
     <Style Selector="Button.iconpick">
-      <Setter Property="Padding" Value="5" />
-      <Setter Property="MinWidth" Value="44" />
-      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="MinWidth" Value="38" />
+      <Setter Property="MinHeight" Value="38" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <!-- A cell of the icon grid: no frame until hovered; the picked one keeps an accent frame. -->
     <Style Selector="Button.iconcell">
-      <Setter Property="Width" Value="44" />
-      <Setter Property="Height" Value="44" />
-      <Setter Property="Margin" Value="2" />
-      <Setter Property="Padding" Value="4" />
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Margin" Value="1" />
+      <Setter Property="Padding" Value="3" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
@@ -33,19 +33,28 @@
       <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <Style Selector="Border.iconrow">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,3,6,3" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.iconrow:pointerover">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
     <!-- One switch row: name, icon picker, toggle. -->
     <DataTemplate x:Key="SwitchRow" x:DataType="vm:SwitchItemViewModel">
-      <Border Padding="0,6" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1">
+      <Border Classes="iconrow">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" MinWidth="60" SharedSizeGroup="IconColumn" />
             <ColumnDefinition Width="Auto" SharedSizeGroup="ToggleColumn" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,12,0" />
           <ContentControl Grid.Column="1" Content="{Binding Icon}" HorizontalAlignment="Center" VerticalAlignment="Center">
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="vm:IconChoiceViewModel">
@@ -58,17 +67,12 @@
                   </Panel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
-                      <StackPanel Spacing="10" Width="404">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="{Binding Title}" Classes="heading" VerticalAlignment="Center" />
-                          <Button Grid.Column="1" Classes="text" Content="{Binding DefaultLabel}"
-                                  Command="{Binding UseDefaultCommand}" IsEnabled="{Binding !IsDefault}" />
-                        </Grid>
+                      <StackPanel Spacing="8" Width="306">
                         <TextBox Text="{Binding Search}" PlaceholderText="Search icons by name" />
                         <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap"
                                    IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Classes="muted" Text="No icon names match." IsVisible="{Binding HasNoMatches}" />
-                        <ScrollViewer MaxHeight="300" Padding="0,0,10,0">
+                        <ScrollViewer MaxHeight="216">
                           <ItemsControl ItemsSource="{Binding Matches}">
                             <ItemsControl.ItemsPanel>
                               <ItemsPanelTemplate>
@@ -82,7 +86,7 @@
                                         Command="{Binding $parent[ItemsControl].((vm:IconChoiceViewModel)DataContext).PickCommand}"
                                         CommandParameter="{Binding}">
                                   <Panel>
-                                    <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
+                                    <Image Source="{Binding Picture}" Width="30" Height="30" IsVisible="{Binding HasPicture}"
                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                                     <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" FontSize="9"
                                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
@@ -106,42 +110,22 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <!-- The list can be longer than the panel: it scrolls on its own, with room for the scroll bar. -->
-  <ScrollViewer Padding="0,0,12,0">
-  <StackPanel Spacing="6" MaxWidth="560" HorizontalAlignment="Left" Grid.IsSharedSizeScope="True">
-    <Grid Margin="0,0,0,4">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" MinWidth="60" SharedSizeGroup="IconColumn" />
-        <ColumnDefinition Width="Auto" SharedSizeGroup="ToggleColumn" />
-      </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="1" Classes="group" Text="Icon" HorizontalAlignment="Center" />
-      <TextBlock Grid.Column="2" Classes="group" Text="{Binding Header}" Margin="0,0,6,0" />
-    </Grid>
-    <ItemsControl ItemsSource="{Binding Sections}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:IconSectionViewModel">
-          <StackPanel Margin="0,4,0,0">
-            <!-- Monsters: a plain list under its heading. -->
-            <StackPanel IsVisible="{Binding !IsFoldable}">
-              <TextBlock Classes="group" Text="{Binding Title}" Margin="0,6,0,2" />
+  <!-- Every switch in one list under category headings, like Color Mods; it scrolls on its own. -->
+  <Border Background="{StaticResource StageBrush}" CornerRadius="8" Padding="4">
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Sections}" Grid.IsSharedSizeScope="True">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:IconSectionViewModel">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,Auto" Margin="8,10,8,4">
+                <TextBlock Classes="group" Text="{Binding Title}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding Count}" VerticalAlignment="Center" />
+              </Grid>
               <ItemsControl ItemsSource="{Binding Switches}" ItemTemplate="{StaticResource SwitchRow}" />
             </StackPanel>
-            <!-- Each kind of object folds, with how many of its switches are on. -->
-            <Expander IsVisible="{Binding IsFoldable}" IsExpanded="{Binding IsOpen}" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Stretch" Padding="0" Margin="0,2">
-              <Expander.Header>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="secondary number" Text="{Binding Count}" VerticalAlignment="Center" />
-                </Grid>
-              </Expander.Header>
-              <ItemsControl ItemsSource="{Binding Switches}" ItemTemplate="{StaticResource SwitchRow}" />
-            </Expander>
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-  </StackPanel>
-  </ScrollViewer>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Border>
 </UserControl>

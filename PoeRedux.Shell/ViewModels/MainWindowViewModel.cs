@@ -12,7 +12,6 @@ public interface IWindowServices
 {
     Task<string?> PickGameFileAsync(string? currentPath);
     Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel);
-    void ShowChanges(ChangesViewModel changes);
     void Open(string pathOrUrl);
 }
 
@@ -23,12 +22,7 @@ public enum NoticeKind
     Error,
 }
 
-public sealed record Notice(NoticeKind Kind, string Text, string? LogPath = null)
-{
-    public bool IsSuccess => Kind == NoticeKind.Success;
-    public bool IsWarning => Kind == NoticeKind.Warning;
-    public bool IsError => Kind == NoticeKind.Error;
-}
+public sealed record Notice(NoticeKind Kind, string Text);
 
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -63,28 +57,28 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PathProblem))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RestoreCommand), nameof(ViewChangesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RestoreCommand))]
     public partial string GamePath { get; set; } = "";
 
     [ObservableProperty]
     public partial PatchItemViewModel? Current { get; set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RestoreCommand), nameof(DeleteBackupCommand), nameof(BrowseCommand), nameof(ViewChangesCommand))]
-    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RestoreCommand), nameof(DeleteBackupCommand), nameof(BrowseCommand))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(StatusText), nameof(StatusKind))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;
 
-    [ObservableProperty] public partial string Stage { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText))] public partial string Stage { get; set; } = "";
     [ObservableProperty] public partial double Progress { get; set; }
     [ObservableProperty] public partial double ProgressMax { get; set; } = 1;
     [ObservableProperty] public partial bool ProgressIsIndeterminate { get; set; }
-    [ObservableProperty] public partial Notice? Notice { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusText), nameof(StatusKind))] public partial Notice? Notice { get; set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(DeleteBackupCommand), nameof(ViewChangesCommand))]
-    [NotifyPropertyChangedFor(nameof(BackupText), nameof(HasBackup))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(DeleteBackupCommand))]
+    [NotifyPropertyChangedFor(nameof(BackupText), nameof(HasBackup), nameof(StatusText), nameof(StatusKind))]
     public partial int PatchedFiles { get; set; }
 
     [ObservableProperty] public partial string? UpdateText { get; set; }
@@ -94,10 +88,18 @@ public partial class MainWindowViewModel : ObservableObject
 
     public string BackupText => PatchedFiles switch
     {
-        0 => "No game files changed by PoE Redux",
-        1 => "1 game file changed, original backed up",
-        _ => $"{PatchedFiles:N0} game files changed, originals backed up",
+        0 => "Game files untouched",
+        1 => "1 file patched, backed up",
+        _ => $"{PatchedFiles:N0} files patched, backed up",
     };
+
+    /// <summary>The status bar line: the running stage, else the last result, else the backup state.</summary>
+    public string StatusText => IsBusy ? Stage : Notice?.Text ?? BackupText;
+
+    /// <summary>The color of the status dot: busy, success, warning, error or idle.</summary>
+    public string StatusKind => IsBusy ? "busy"
+        : Notice is { } n ? n.Kind switch { NoticeKind.Warning => "warning", NoticeKind.Error => "error", _ => "success" }
+        : HasBackup ? "success" : "idle";
 
     public int SelectedCount => Items.Count(i => i.IsSelected);
 
@@ -135,9 +137,9 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (var item in Items)
             item.PropertyChanged -= ItemChanged;
         Groups.Clear();
-        foreach (var group in _patches.GroupBy(p => p.Group))
+        foreach (var group in _patches.GroupBy(PatchGroupViewModel.ColumnOf).OrderBy(g => g.Key))
         {
-            var items = group.Select(p => new PatchItemViewModel(p, SettingsViewModel.For(p, () => PathProblem is null ? GamePath.Trim() : null), game)
+            var items = group.OrderBy(PatchGroupViewModel.OrderOf).Select(p => new PatchItemViewModel(p, SettingsViewModel.For(p, () => PathProblem is null ? GamePath.Trim() : null))
             {
                 IsSelected = saved.Selected?.Contains(p.Id) ?? false,
             }).ToList();
@@ -160,8 +162,6 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (oldValue is not null) oldValue.IsCurrent = false;
         if (newValue is not null) newValue.IsCurrent = true;
-        if (newValue?.Settings is FoldersViewModel folders)
-            _ = folders.LoadSuggestionsAsync();
         if (newValue?.Settings is MonsterIconsViewModel icons)
             _ = icons.LoadIconsAsync();
     }
@@ -190,7 +190,7 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
             PatchedFiles = 0;
-            Notice = new Notice(NoticeKind.Error, "The backup list cannot be read: " + e.Message);
+            Notice = new Notice(NoticeKind.Error, "Backup unreadable: " + e.Message);
         }
     }
 
@@ -242,19 +242,19 @@ public partial class MainWindowViewModel : ObservableObject
             var foundNothing = result.PatchesThatFoundNothing;
             var applied = patches.Count - foundNothing.Count;
             var text = applied == patches.Count
-                ? $"Applied {Patches(applied)}: {Files(result.FilesWritten)} changed in the game."
-                : $"Applied {applied} of {Patches(patches.Count)}: {Files(result.FilesWritten)} changed in the game.";
+                ? $"Applied {Patches(applied)}, {Files(result.FilesWritten)} changed"
+                : $"Applied {applied} of {Patches(patches.Count)}, {Files(result.FilesWritten)} changed";
             if (result.FilesRestored > 0)
-                text += $" {Files(result.FilesRestored)} of patches you turned off got their originals back.";
+                text += $", {result.FilesRestored:N0} restored";
             if (result.FilesReplacedByGame > 0)
-                text += $" A game update had replaced {Files(result.FilesReplacedByGame)}; they were patched again from the new version.";
+                text += $", {result.FilesReplacedByGame:N0} re-patched after a game update";
             if (foundNothing.Count > 0)
             {
                 log.Line("found nothing: " + string.Join(", ", foundNothing.Select(p => p.Id)));
-                text += $" Nothing to change was found for {string.Join(", ", foundNothing.Select(p => p.Name))}. Check that the selected game matches the file; if it does, PoE Redux needs an update.";
-                return new Notice(NoticeKind.Warning, text, log.FilePath);
+                text += $". Nothing found for {string.Join(", ", foundNothing.Select(p => p.Name))}: wrong game or outdated PoE Redux";
+                return new Notice(NoticeKind.Warning, text);
             }
-            return new Notice(NoticeKind.Success, text, log.FilePath);
+            return new Notice(NoticeKind.Success, text);
         });
     }
 
@@ -271,10 +271,10 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var result = await Task.Run(() => GameIndex.Use(path, parsePaths: false, index => PatchRunner.Restore(index, game, progress)));
             log.Line($"result: restored {result.FilesRestored}, replaced by game {result.FilesReplacedByGame}");
-            var text = $"{Files(result.FilesRestored)} got their originals back. The backup was deleted.";
+            var text = $"Restored {Files(result.FilesRestored)}";
             if (result.FilesReplacedByGame > 0)
-                text += $" {Files(result.FilesReplacedByGame)} were left as they are: a game update had replaced them, and their old originals would not match the new version.";
-            return new Notice(NoticeKind.Success, text, log.FilePath);
+                text += $", {result.FilesReplacedByGame:N0} skipped (updated by the game)";
+            return new Notice(NoticeKind.Success, text);
         });
     }
 
@@ -287,29 +287,14 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         var confirmed = await Window.ConfirmAsync(
             "Delete the backup?",
-            $"The backup holds the originals of {Files(PatchedFiles)} that PoE Redux changed. Without it, Restore Original cannot undo the patches. On Steam, Verify integrity of game files can still bring the originals back; PackCheck.exe in the standalone client does not.",
+            $"Restore original will no longer undo the patches to {Files(PatchedFiles)}. Verify integrity in Steam or PackCheck.exe can still bring the originals back.",
             "Delete backup",
             "Keep backup");
         if (!confirmed)
             return;
         BackupStore.Delete(Game);
         RefreshBackup();
-        Notice = new Notice(NoticeKind.Success, "The backup was deleted.");
-    }
-
-    private bool CanViewChanges() => !IsBusy && HasBackup && PathProblem is null;
-
-    [RelayCommand(CanExecute = nameof(CanViewChanges))]
-    private void ViewChanges() => Window?.ShowChanges(new ChangesViewModel(GamePath.Trim(), Game));
-
-    [RelayCommand]
-    private void DismissNotice() => Notice = null;
-
-    [RelayCommand]
-    private void OpenLog()
-    {
-        if (Notice?.LogPath is { } path && File.Exists(path))
-            Window?.Open(path);
+        Notice = new Notice(NoticeKind.Success, "Backup deleted");
     }
 
     [RelayCommand]
@@ -323,7 +308,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         IsBusy = true;
         Notice = null;
-        Stage = "Reading the game index…";
+        Stage = "Reading index…";
         ProgressIsIndeterminate = true;
         Progress = 0;
         var progress = new Progress<PatchProgress>(ShowProgress);
@@ -334,7 +319,7 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception e)
         {
             log.Line("error: " + e);
-            Notice = new Notice(NoticeKind.Error, $"Stopped with an error: {e.Message} If the game is running, close it and try again. The log has the details.", log.FilePath);
+            Notice = new Notice(NoticeKind.Error, $"Error: {e.Message} Close the game and retry.");
         }
         finally
         {
@@ -351,10 +336,10 @@ public partial class MainWindowViewModel : ObservableObject
         Progress = p.Done;
         Stage = p.Stage switch
         {
-            PatchStage.Patching => $"Checking game files: {p.Done:N0} of {p.Total:N0}",
-            PatchStage.Writing => $"Writing game files: {p.Done:N0} of {p.Total:N0}",
-            PatchStage.Saving => "Saving the game index…",
-            _ => "Finding the files to change…",
+            PatchStage.Patching => $"Checking {p.Done:N0}/{p.Total:N0}",
+            PatchStage.Writing => $"Writing {p.Done:N0}/{p.Total:N0}",
+            PatchStage.Saving => "Saving index…",
+            _ => "Finding files…",
         };
     }
 
@@ -370,7 +355,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (update?.IsUpdateAvailable == true)
             {
                 _updateUrl = update.DownloadUrl;
-                UpdateText = $"Version {update.LatestVersion?.TrimStart('v', 'V')} is out";
+                UpdateText = $"Update {update.LatestVersion?.TrimStart('v', 'V')}";
             }
         }
         catch (Exception)

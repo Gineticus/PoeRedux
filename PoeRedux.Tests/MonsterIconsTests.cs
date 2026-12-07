@@ -155,7 +155,6 @@ public class MonsterIconsTests
         AssertOff(poe1, Poe1OffByDefault);
         Assert.Equal(["distant", "normal", "magic", "rare", "unique", "bosses", .. Poe2Objects], new MonsterIcons(PoeGame.PoE2).Switches.Select(s => s.Id));
         AssertOff(new MonsterIcons(PoeGame.PoE2), "distant");
-        Assert.Equal("Shown", poe1.SwitchHeader);
         Assert.Equal("Removed", new Light().SwitchHeader);
     }
 

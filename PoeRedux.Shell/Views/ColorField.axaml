@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:PoeRedux.Views"
+             x:Class="PoeRedux.Views.ColorField">
+  <!-- A swatch of the color that opens the compact chooser; the chooser has the hex box. -->
+  <Button Name="Swatch" Padding="4" Width="30" Height="30" MinHeight="30" CornerRadius="6"
+          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+          Background="{StaticResource DeepBrush}" BorderBrush="{StaticResource HairlineBrush}">
+    <Border Name="SwatchFill" CornerRadius="3" BorderBrush="{StaticResource LineHoverBrush}" BorderThickness="1" />
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedLeft">
+        <views:ColorChooser Name="Chooser" />
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

@@ -40,7 +40,6 @@ public sealed class Dat64
 
     public ReadOnlySpan<byte> Row(int index) => _bytes.AsSpan(4 + index * RowWidth, RowWidth);
 
-    public int RowOffset(int index) => 4 + index * RowWidth;
 
     public int Int32(int row, int column) => BinaryPrimitives.ReadInt32LittleEndian(Row(row)[column..]);
 

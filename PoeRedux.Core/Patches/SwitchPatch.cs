@@ -17,7 +17,6 @@ public abstract class SwitchPatch : IPatch, IPatchSettings
     public abstract string Id { get; }
     public abstract string Name { get; }
     public abstract string Description { get; }
-    public abstract PatchGroup Group { get; }
     public abstract IReadOnlyList<PatchSwitch> Switches { get; }
 
     /// <summary>What a switch that is on does, shown above the switches.</summary>

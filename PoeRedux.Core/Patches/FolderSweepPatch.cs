@@ -16,7 +16,6 @@ public abstract class FolderSweepPatch : IPatch, IPatchSettings
     public abstract string Id { get; }
     public abstract string Name { get; }
     public abstract string Description { get; }
-    public abstract PatchGroup Group { get; }
 
     /// <summary>Folder the patch walks, lowercase and '/'-separated.</summary>
     public abstract string Root { get; }

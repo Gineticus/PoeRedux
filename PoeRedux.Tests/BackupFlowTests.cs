@@ -1,4 +1,3 @@
-using LibBundle3.Nodes;
 using PoeRedux.Helpers;
 using PoeRedux.Models;
 using PoeRedux.Patches;

@@ -63,26 +63,26 @@ internal static class RenderMode
                     {
                         case "@success":
                             vm.PatchedFiles = 50732;
-                            vm.Notice = new Notice(NoticeKind.Success, $"Applied {vm.SelectedCount} patches: 50,732 files changed in the game.", "log");
+                            vm.Notice = new Notice(NoticeKind.Success, $"Applied {vm.SelectedCount} patches, 50,732 files changed");
                             break;
                         case "@warning":
                             vm.PatchedFiles = 50732;
-                            vm.Notice = new Notice(NoticeKind.Warning, $"Applied {vm.SelectedCount - 1} of {vm.SelectedCount} patches: 50,732 files changed in the game. Nothing to change was found for Color Mods. Check that the selected game matches the file; if it does, PoE Redux needs an update.", "log");
+                            vm.Notice = new Notice(NoticeKind.Warning, $"Applied {vm.SelectedCount - 1} of {vm.SelectedCount} patches, 50,732 files changed. Nothing found for Color Mods: wrong game or outdated PoE Redux");
                             break;
                         case "@error":
                             vm.PatchedFiles = 0;
-                            vm.Notice = new Notice(NoticeKind.Error, "Stopped with an error: The process cannot access the file because it is being used by another process. If the game is running, close it and try again. The log has the details.", "log");
+                            vm.Notice = new Notice(NoticeKind.Error, "Error: The process cannot access the file because it is being used by another process. Close the game and retry.");
                             break;
                         case "@busy":
                             vm.Notice = null;
                             vm.IsBusy = true;
-                            vm.Stage = "Checking game files: 21,504 of 65,145";
+                            vm.Stage = "Checking 21,504/65,145";
                             vm.ProgressMax = 65145;
                             vm.Progress = 21504;
                             break;
                         case "@confirm":
                             vm.IsBusy = false;
-                            var dialog = new ConfirmDialog("Delete the backup?", "The backup holds the originals of 50,732 files that PoE Redux changed. Without it, Restore Original cannot undo the patches. On Steam, Verify integrity of game files can still bring the originals back; PackCheck.exe in the standalone client does not.", "Delete backup", "Keep backup");
+                            var dialog = new ConfirmDialog("Delete the backup?", "Restore original will no longer undo the patches to 50,732 files. Verify integrity in Steam or PackCheck.exe can still bring the originals back.", "Delete backup", "Keep backup");
                             dialog.Show(window);
                             await Task.Delay(700);
                             Save(dialog, Path.Combine(outDir, $"{game}-confirm.png"));
@@ -126,18 +126,6 @@ internal static class RenderMode
                             await Task.Delay(1200);
                             Save(window, Path.Combine(outDir, $"{game}-{id.TrimStart('@')}-{width}x{height}.png"));
                             iconButton?.Flyout?.Hide();
-                            continue;
-                        case "@changes":
-                            var changes = new ChangesViewModel(path, vm.Game);
-                            var changesWindow = new ChangesWindow(changes);
-                            changesWindow.Show(window);
-                            await Task.Delay(8000);
-                            changes.Search = "environmentsettings";
-                            await Task.Delay(500);
-                            changes.SelectedPath = changes.Paths.FirstOrDefault();
-                            await Task.Delay(2000);
-                            Save(changesWindow, Path.Combine(outDir, $"{game}-changes.png"));
-                            changesWindow.Close();
                             continue;
                         default:
                             if (vm.Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.Id == id) is { } item)

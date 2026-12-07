@@ -48,7 +48,7 @@ public abstract partial class SettingsViewModel : ObservableObject
         Minimap minimap => new MinimapViewModel(minimap),
         MonsterIcons icons => new MonsterIconsViewModel(icons, gamePath),
         SwitchPatch switches => new SwitchesViewModel(switches),
-        FolderSweepPatch folders => new FoldersViewModel(folders, gamePath),
+        FolderSweepPatch folders => new FoldersViewModel(folders),
         _ => new InfoViewModel(patch),
     };
 }
@@ -72,19 +72,34 @@ public sealed partial class CameraViewModel : SettingsViewModel
     public double Min => Camera.MinZoom;
     public double Max => Camera.MaxZoom;
     public override string Summary => $"zoom {_camera.ZoomLevel.ToString("0.0", CultureInfo.InvariantCulture)}";
-    public string ZoomText => Zoom.ToString("0.0", CultureInfo.InvariantCulture);
 
     [ObservableProperty]
     public partial double Zoom { get; set; }
 
+    /// <summary>Quick picks under the stepper.</summary>
+    public IReadOnlyList<ZoomPresetViewModel> Presets =>
+        [.. new[] { 1.2, 1.5, 1.8, 2.1, 2.4 }.Select((v, i) => new ZoomPresetViewModel(i, v, Math.Abs(v - Zoom) < 0.001, () => Zoom = v))];
+
     partial void OnZoomChanged(double value)
     {
         _camera.ZoomLevel = value;
-        OnPropertyChanged(nameof(ZoomText));
+        OnPropertyChanged(nameof(Presets));
         NotifyChanged();
     }
 
     public override void Reload() => Zoom = _camera.ZoomLevel;
+}
+
+/// <summary>One quick zoom pick: its value, whether it is the current zoom, and the command that sets it.</summary>
+public sealed partial class ZoomPresetViewModel(int index, double value, bool isCurrent, Action pick)
+{
+    /// <summary>The column the pick stands in.</summary>
+    public int Index { get; } = index;
+    public string Text { get; } = value.ToString("0.0", CultureInfo.InvariantCulture);
+    public bool IsCurrent { get; } = isCurrent;
+
+    [RelayCommand]
+    private void Pick() => pick();
 }
 
 public sealed partial class MinimapViewModel : SettingsViewModel
@@ -184,7 +199,8 @@ public sealed class SwitchesViewModel : SettingsViewModel
     }
 
     public new SwitchPatch Patch { get; }
-    public string Header => Patch.SwitchHeader;
+    /// <summary>Set in capitals, as section headings are.</summary>
+    public string Header => Patch.SwitchHeader.ToUpperInvariant();
     public IReadOnlyList<SwitchItemViewModel> Switches { get; }
     public override string Summary => $"{Patch.OnSwitches.Count()} of {Patch.Switches.Count}";
 
@@ -197,28 +213,20 @@ public sealed class SwitchesViewModel : SettingsViewModel
 
 public sealed partial class FoldersViewModel : SettingsViewModel
 {
-    private readonly Func<string?> _gamePath;
-    private string? _loadedFor;
-
-    public FoldersViewModel(FolderSweepPatch patch, Func<string?> gamePath) : base(patch)
+    public FoldersViewModel(FolderSweepPatch patch) : base(patch)
     {
         Patch = patch;
-        _gamePath = gamePath;
         Reload();
     }
 
     public new FolderSweepPatch Patch { get; }
     public ObservableCollection<string> Kept { get; } = [];
-    public ObservableCollection<string> Suggestions { get; } = [];
     public string Root => Patch.Root + "/";
     public override string Summary => $"{Patch.Kept.Count} kept";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial string NewFolder { get; set; } = "";
-
-    [ObservableProperty] public partial bool IsLoadingFolders { get; set; }
-    [ObservableProperty] public partial string? FolderListNote { get; set; }
 
     private bool CanAdd() => NewFolder.Trim().TrimEnd('/') is var f && f.StartsWith(Root, StringComparison.Ordinal) && f.Length > Root.Length && !Patch.Kept.Contains(f);
 
@@ -244,33 +252,5 @@ public sealed partial class FoldersViewModel : SettingsViewModel
         Kept.Clear();
         foreach (var folder in Patch.Kept)
             Kept.Add(folder);
-    }
-
-    /// <summary>Reads the folder names from the selected game file, once per file, for the add box.</summary>
-    public async Task LoadSuggestionsAsync()
-    {
-        var path = _gamePath();
-        if (path is null || path == _loadedFor || IsLoadingFolders)
-            return;
-        IsLoadingFolders = true;
-        FolderListNote = "Reading folder names from the game file…";
-        try
-        {
-            var root = Patch.Root;
-            var folders = await Task.Run(() => Services.GameIndex.ListFolders(path, root));
-            Suggestions.Clear();
-            foreach (var folder in folders)
-                Suggestions.Add(folder);
-            _loadedFor = path;
-            FolderListNote = null;
-        }
-        catch (Exception e)
-        {
-            FolderListNote = "Could not read folder names: " + e.Message;
-        }
-        finally
-        {
-            IsLoadingFolders = false;
-        }
     }
 }
