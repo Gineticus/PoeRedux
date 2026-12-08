@@ -38,7 +38,7 @@ jobs:
           ## PoE Redux ${{ github.ref_name }}
 
           ### Changelog
-          - Minimap: the unexplored-area setting is now called Unexplored opacity, and its card shows "18% opacity" instead of "18% reveal".
+          - Minimap: the wall preview now shows the color the game draws, so walls vanish at 0% and colors wash out toward white past about 10%.
 
           ### Installation
           1. Download `PoeRedux-${{ github.ref_name }}-win-x64.exe`

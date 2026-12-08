@@ -22,7 +22,7 @@ public class Minimap : IPatch, IPatchSettings
 
     // The shader works in linear HDR. The edge color it ships with is far above 1, and that overbright is what
     // makes walls stand out from the fill, so the chosen edge color is multiplied by this.
-    private const double EdgeGain = 12.0;
+    public const double EdgeGain = 12.0;
 
     private const string FullyRevealed = "res_color = float4(1.0f, 0.0f, 0.0f, 1.0f);";
     private static readonly Regex FloorLine = new(@"[ \t]*res_color = max\(res_color, [0-9.]+f\);", RegexOptions.Compiled);

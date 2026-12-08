@@ -122,7 +122,19 @@ public sealed partial class MinimapViewModel : SettingsViewModel
     [ObservableProperty] public partial double EdgeOpacityPercent { get; set; }
 
     public IBrush WalkableBrush => new SolidColorBrush(WalkableColor, WalkableOpacityPercent / 100);
-    public IBrush EdgeBrush => new SolidColorBrush(EdgeColor, Math.Min(1, 0.35 + EdgeOpacityPercent / 100 * 6.5));
+    public IBrush EdgeBrush => EdgeShade(EdgeColor, EdgeOpacityPercent / 100);
+
+    // Like the game: each channel times EdgeGain and opacity, capped at 1, so colors wash out past ~10%.
+    private static SolidColorBrush EdgeShade(Color color, double opacity)
+    {
+        double Light(byte value) => Math.Min(1, value / 255.0 * Minimap.EdgeGain * opacity);
+        double r = Light(color.R), g = Light(color.G), b = Light(color.B);
+        var peak = Math.Max(r, Math.Max(g, b));
+        if (peak <= 0)
+            return new SolidColorBrush(Colors.Transparent);
+        byte Hue(double value) => (byte)Math.Round(value / peak * 255);
+        return new SolidColorBrush(Color.FromRgb(Hue(r), Hue(g), Hue(b)), peak);
+    }
 
     /// <summary>How strongly the drawing shows the part of the map nobody has walked.</summary>
     public double UnexploredOpacity => RevealPercent / 100;
