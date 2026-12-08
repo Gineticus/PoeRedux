@@ -113,7 +113,7 @@ public sealed partial class MinimapViewModel : SettingsViewModel
         Reload();
     }
 
-    public override string Summary => $"{Math.Round(_minimap.Reveal * 100).ToString(CultureInfo.InvariantCulture)}% reveal";
+    public override string Summary => $"{Math.Round(_minimap.Reveal * 100).ToString(CultureInfo.InvariantCulture)}% opacity";
 
     [ObservableProperty] public partial double RevealPercent { get; set; }
     [ObservableProperty] public partial Color WalkableColor { get; set; }

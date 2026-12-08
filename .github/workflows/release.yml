@@ -38,9 +38,7 @@ jobs:
           ## PoE Redux ${{ github.ref_name }}
 
           ### Changelog
-          - New interface: patch cards in three columns, with the chosen patch's settings on the right.
-          - Monster Icons lists all its switches in one list under category headings.
-          - Camera zoom goes up to 10.
+          - Minimap: the unexplored-area setting is now called Unexplored opacity, and its card shows "18% opacity" instead of "18% reveal".
 
           ### Installation
           1. Download `PoeRedux-${{ github.ref_name }}-win-x64.exe`

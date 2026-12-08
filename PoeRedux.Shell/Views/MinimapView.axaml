@@ -34,7 +34,7 @@
 
       <Border Classes="row">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Unexplored areas" VerticalAlignment="Center" />
+          <TextBlock Text="Unexplored opacity" VerticalAlignment="Center" />
           <views:Stepper Grid.Column="1" Value="{Binding RevealPercent}" Minimum="0" Maximum="100" Step="1"
                          Format="0'%'" AutomationProperties.Name="How strongly unexplored areas show" />
         </Grid>
