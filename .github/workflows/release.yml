@@ -38,7 +38,10 @@ jobs:
           ## PoE Redux ${{ github.ref_name }}
 
           ### Changelog
-          - Minimap: the wall preview now shows the color the game draws, so walls vanish at 0% and colors wash out toward white past about 10%.
+          - **Minimap** — Choose a color and opacity for the exploration boundary and the tint of unexplored areas. The preview shows both effects. The map now uses a fixed reveal level, and the patch card shows `Default` or `Custom`.
+          - **Camera** — The patch now handles two more game commands that reset zoom or clear the camera's focus.
+          - **Color Mods** — Updated PoE 1 altar modifiers for additional Threads dropped by the final boss.
+          - **Patch storage** — Standalone, Steam and Epic installations now use dedicated `Bundles2/Folders/PoeRedux_*.bundle.bin` files for new patch data.
 
           ### Installation
           1. Download `PoeRedux-${{ github.ref_name }}-win-x64.exe`
