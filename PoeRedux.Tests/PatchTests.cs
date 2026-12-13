@@ -20,7 +20,7 @@ public class PatchTests
         "\treturn res_color;\r\n";
 
     [Fact]
-    public void Minimap_DefaultsWriteWhatEarlierVersionsWrote()
+    public void Minimap_RecolorsFloorAndEdgesAndKeepsFixedReveal()
     {
         var blending = Minimap.Recolor(Blending, "float4(0.0f, 0.0f, 0.0f, 0.3f)", "float4(12.0f, 12.0f, 12.0f, 0.1f)");
         Assert.Equal(
@@ -28,37 +28,92 @@ public class PatchTests
             "\tfloat4 walkability_map_color = lerp(walkable_color, float4(12.0f, 12.0f, 12.0f, 0.1f), walkable_to_edge_ratio);\r\n",
             blending);
 
-        var visibility = Minimap.RevealFloor(Visibility, "0.18");
+        var visibility = Minimap.RevealFloor(Visibility);
         Assert.Contains("res_color = float4(1.0f, 0.0f, 0.0f, 1.0f);\r\n\tres_color = max(res_color, 0.18f);\r\n", visibility);
     }
 
-    [Fact]
-    public void Minimap_RewritesItsOwnOutputInsteadOfStacking()
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void Minimap_RewritesItsOwnOutputInsteadOfStacking(string newline)
     {
-        var once = Minimap.RevealFloor(Visibility, "0.18")!;
-        var twice = Minimap.RevealFloor(once, "0.5")!;
+        var once = Minimap.RevealFloor(Visibility.ReplaceLineEndings(newline))!;
+        Assert.Equal(once.ReplaceLineEndings(newline), once);
+        var twice = Minimap.RevealFloor(once.Replace("0.18f", "0.5f"))!;
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(twice, "max\\(res_color"));
-        Assert.Contains("max(res_color, 0.5f)", twice);
+        Assert.Equal(once, twice);
     }
 
     [Fact]
     public void Minimap_FindsNothingInAnUnknownShader()
     {
         Assert.Null(Minimap.Recolor("float4 x = 1;", "a", "b"));
-        Assert.Null(Minimap.RevealFloor("return 0;", "0.18"));
+        Assert.Null(Minimap.RevealFloor("return 0;"));
     }
 
     [Fact]
     public void Minimap_SettingsRoundTrip()
     {
-        var minimap = new Minimap { Reveal = 0.5, EdgeColor = new Rgb(1, 2, 3) };
+        var minimap = new Minimap { BoundaryColor = new Rgb(8, 255, 0), BoundaryOpacity = 0.75, EdgeColor = new Rgb(1, 2, 3) };
+        Assert.False(minimap.IsDefault);
         var saved = minimap.SaveSettings()!;
         var loaded = new Minimap();
         loaded.LoadSettings(saved);
-        Assert.Equal(0.5, loaded.Reveal);
+        Assert.Equal(minimap.BoundaryColor, loaded.BoundaryColor);
+        Assert.Equal(0.75, loaded.BoundaryOpacity);
         Assert.Equal(new Rgb(1, 2, 3), loaded.EdgeColor);
         Assert.Equal(Minimap.DefaultWalkableOpacity, loaded.WalkableOpacity);
         Assert.Null(new Minimap().SaveSettings());
+        loaded.LoadSettings(JsonNode.Parse("""{"boundaryOpacity":0.5,"walkableOpacity":0.1}""")!.AsObject());
+        Assert.Equal(Minimap.DefaultBoundaryColor, loaded.BoundaryColor);
+        Assert.Null(loaded.SaveSettings());
+        loaded.BoundaryOpacity = 0;
+        loaded.WalkableOpacity = 0.3;
+        loaded.ResetSettings();
+        Assert.True(loaded.IsDefault);
+        Assert.Equal(0.5, loaded.BoundaryOpacity);
+        Assert.Equal(0.1, loaded.WalkableOpacity);
+        Assert.Equal(0.1, loaded.EdgeOpacity);
+        Assert.Null(loaded.SaveSettings());
+    }
+
+    [Fact]
+    public void Minimap_BoundaryAndFillShareColorWithFixedReveal()
+    {
+        const string blend = "shaders/minimap_blending_pixel.hlsl";
+        const string visibility = "shaders/minimap_visibility_pixel.hlsl";
+        const string blue = "float4(0.0f, 0.5f, 1.0f, 0.5f)";
+        var shader = Blending + "\twalkability_map_color = lerp(walkability_map_color * float4(1.0f, 1.0f, 1.0f, visibility), " +
+            blue + ", pow(saturate(unexplored_edge), 25.0f));";
+        var ascii = System.Text.Encoding.ASCII;
+        using var game = new SyntheticGame(new Dictionary<string, byte[]>
+        {
+            [blend] = ascii.GetBytes(shader),
+            [visibility] = ascii.GetBytes(Visibility),
+        });
+        var patch = new Minimap { BoundaryColor = new Rgb(0, 255, 0), BoundaryOpacity = 0.5 };
+        PatchResult Apply() => game.Use(index => PatchRunner.Run(index, [patch], PoeGame.PoE2));
+        Assert.Equal(2, Apply().FilesWritten);
+        var files = game.ReadAll();
+        Assert.Contains("max(res_color, 0.18f)", ascii.GetString(files[visibility]));
+        var green = ascii.GetString(files[blend]);
+        Assert.Contains("visibility), float4(0.0f, 1.0f, 0.0f, 0.5f), pow(saturate(unexplored_edge), 25.0f)", green);
+        Assert.DoesNotContain(blue, green);
+        Assert.Equal(0, Apply().FilesWritten);
+        patch.BoundaryOpacity = 0;
+        Assert.Equal(1, Apply().FilesWritten);
+        Assert.Contains("float4(0.0f, 1.0f, 0.0f, 0.5f), 0.0f * pow(saturate(unexplored_edge)", ascii.GetString(game.ReadAll()[blend]));
+        patch.BoundaryOpacity = 0.25;
+        Assert.Equal(1, Apply().FilesWritten);
+        Assert.Contains("float4(0.0f, 1.0f, 0.0f, 0.5f), 0.5f * pow(saturate(unexplored_edge)", ascii.GetString(game.ReadAll()[blend]));
+        patch.BoundaryOpacity = 1;
+        Assert.Equal(1, Apply().FilesWritten);
+        Assert.Contains("float4(0.0f, 1.0f, 0.0f, 1.0f), pow(saturate(unexplored_edge)", ascii.GetString(game.ReadAll()[blend]));
+        patch.ResetSettings();
+        Assert.Equal(1, Apply().FilesWritten);
+        var defaults = ascii.GetString(game.ReadAll()[blend]);
+        Assert.Contains($"visibility), {blue}, pow(saturate(unexplored_edge)", defaults);
+        Assert.Contains("walkable_color = float4(0.0f, 0.0f, 0.0f, 0.1f)", defaults);
     }
 
     [Fact]

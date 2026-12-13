@@ -37,7 +37,7 @@ public static class GameIndex
     {
         if (path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
         {
-            using var index = new LibBundle3.Index(path, false);
+            using var index = new PatchIndex(path);
             if (parsePaths)
                 index.ParsePaths();
             return action(index);
@@ -45,19 +45,17 @@ public static class GameIndex
 
         if (path.EndsWith(".ggpk", StringComparison.OrdinalIgnoreCase))
         {
-            using var ggpk = new BundledGGPK(path, false);
+            using var ggpk = new PatchArchive(path);
+            using var stream = ggpk.OpenIndex(out var factory);
+            using var index = new PatchIndex(stream, factory, ggpk);
             if (parsePaths)
-                ggpk.Index.ParsePaths();
-            return action(ggpk.Index);
+                index.ParsePaths();
+            return action(index);
         }
 
         throw new InvalidDataException("The selected file is neither Content.ggpk nor _.index.bin.");
     }
 
-    /// <summary>
-    /// Folders under <paramref name="root"/> in the game, read without changing anything. Used to suggest
-    /// folders to keep. The file is opened for reading and shared, so the game may be running.
-    /// </summary>
     /// <summary>
     /// The bytes of each file in <paramref name="gamePaths"/>, null for a file the game does not have. The index is
     /// opened for reading and shared, and files are found by path hash without building the path list, so this is

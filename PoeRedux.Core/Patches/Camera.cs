@@ -29,11 +29,17 @@ public class Camera : IPatch, IPatchSettings
     private static readonly string[] CameraFunctions =
     [
         "CreateCameraZoomNode",
+        "ClearCameraZoomNode",
         "ClearCameraZoomNodes",
         "CreateCameraLookAtNode",
+        "ClearCameraLookAtNodes",
         "CreateCameraPanNode",
         "ClearCameraPanNode",
         "ClearCameraPanNodes",
+        // "CreateCameraRotationNode",
+        // "ClearCameraRotationNode",
+        // "EnableBoneFollowingCamera",
+        // "DisableBoneFollowingCamera",
         "SetCustomCameraSpeed",
         "RemoveCustomCameraSpeed",
         "FaceCamera",

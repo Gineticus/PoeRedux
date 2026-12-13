@@ -21,10 +21,10 @@ public class BackupFlowTests
     };
 
     private static PatchResult Apply(SyntheticGame game, params IPatch[] patches) =>
-        game.Use(index => PatchRunner.Run(index, patches, Game));
+        GameIndex.Use(game.IndexPath, true, index => PatchRunner.Run(index, patches, Game));
 
     private static PatchResult Restore(SyntheticGame game) =>
-        game.Use(index => PatchRunner.Restore(index, Game), parsePaths: false);
+        GameIndex.Use(game.IndexPath, false, index => PatchRunner.Restore(index, Game));
 
     private static EnvironmentLayers FogOnly()
     {
@@ -32,6 +32,57 @@ public class BackupFlowTests
         foreach (var s in patch.Switches.Where(s => s.Id != "fog"))
             patch.Off.Add(s.Id);
         return patch;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BinKeepsRestoredFilesInOwnBundle(bool occupied)
+    {
+        var original = Files();
+        using var game = new SyntheticGame(original);
+        var directory = Path.GetDirectoryName(game.IndexPath)!;
+        var first = Path.Combine(directory, "Folders", "PoeRedux_0.bundle.bin");
+        byte[] neighbor = [1, 2, 3];
+        if (occupied)
+            File.WriteAllBytes(first, neighbor);
+        var custom = occupied ? "Folders/PoeRedux_1.bundle.bin" : "Folders/PoeRedux_0.bundle.bin";
+        const string file = "metadata/environmentsettings/a.env";
+        string BundlePath() => game.Use(index =>
+        {
+            Assert.True(index.TryGetFile(file, out var record));
+            return record.BundleRecord.Path;
+        });
+        var source = Path.Combine(directory, BundlePath());
+        var bytes = File.ReadAllBytes(source);
+        Apply(game, new EnvironmentLayers());
+        Assert.Equal(custom, BundlePath());
+        Assert.True(File.Exists(Path.Combine(directory, custom)));
+        Apply(game, new EnvironmentLayers(), new LoadingScreen());
+        Assert.Equal(2, game.Use(index => index.Bundles.Length));
+        Assert.False(Directory.Exists(Path.Combine(directory, "LibGGPK3")));
+
+        Restore(game);
+        Assert.Equal(custom, BundlePath());
+        Assert.Equal(2, game.Use(index => index.Bundles.Length));
+        Assert.True(File.Exists(Path.Combine(directory, custom)));
+        Assert.Equal(bytes, File.ReadAllBytes(source));
+        Assert.Equal(original, game.ReadAll());
+        if (occupied)
+            Assert.Equal(neighbor, File.ReadAllBytes(first));
+    }
+
+    [Fact]
+    public void MissingPatchBundleStopsRestoreAndKeepsBackup()
+    {
+        using var game = new SyntheticGame(Files());
+        Apply(game, new EnvironmentLayers());
+        var directory = Path.GetDirectoryName(game.IndexPath)!;
+        File.Delete(Path.Combine(directory, "Folders", "PoeRedux_0.bundle.bin"));
+        var before = File.ReadAllBytes(game.IndexPath);
+        Assert.Throws<FileNotFoundException>(() => Restore(game));
+        Assert.Equal(before, File.ReadAllBytes(game.IndexPath));
+        Assert.True(BackupStore.HasBackup(Game));
     }
 
     [Fact]

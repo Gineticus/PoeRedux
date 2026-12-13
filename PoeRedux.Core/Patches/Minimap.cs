@@ -14,9 +14,11 @@ namespace PoeRedux.Patches;
 /// </summary>
 public class Minimap : IPatch, IPatchSettings
 {
-    public const double DefaultReveal = 0.18;
+    public static readonly Rgb DefaultBoundaryColor = new(0, 128, 255);
+    private const double ShaderBoundaryAlpha = 0.5;
+    public const double DefaultBoundaryOpacity = ShaderBoundaryAlpha;
     public static readonly Rgb DefaultWalkableColor = new(0, 0, 0);
-    public const double DefaultWalkableOpacity = 0.3;
+    public const double DefaultWalkableOpacity = 0.1;
     public static readonly Rgb DefaultEdgeColor = new(255, 255, 255);
     public const double DefaultEdgeOpacity = 0.1;
 
@@ -25,6 +27,9 @@ public class Minimap : IPatch, IPatchSettings
     public const double EdgeGain = 12.0;
 
     private const string FullyRevealed = "res_color = float4(1.0f, 0.0f, 0.0f, 1.0f);";
+    private const string Blue = "float4(0.0f, 0.5f, 1.0f, 0.5f)";
+    private static readonly Regex BoundaryTint = new(
+        @"(walkability_map_color = lerp\(walkability_map_color \* float4\([^;]*?visibility\), )[^;]+?, (?:[0-9.]+f \* )?(?=pow\(saturate\(unexplored_edge\))");
     private static readonly Regex FloorLine = new(@"[ \t]*res_color = max\(res_color, [0-9.]+f\);", RegexOptions.Compiled);
     private static readonly Regex WalkableColorStatement = new(@"float4 walkable_color = float4\([^;]*\);", RegexOptions.Compiled);
     private static readonly Regex EdgeLerpStatement =
@@ -34,10 +39,8 @@ public class Minimap : IPatch, IPatchSettings
     public string Name => "Minimap";
     public string Description => "Whole minimap from the start";
 
-    /// <summary>
-    /// How strongly unexplored parts of the map show, from 0 (as the game draws them) to 1 (as if explored).
-    /// </summary>
-    public double Reveal { get; set; } = DefaultReveal;
+    public Rgb BoundaryColor { get; set; } = DefaultBoundaryColor;
+    public double BoundaryOpacity { get; set; } = DefaultBoundaryOpacity;
 
     /// <summary>Fill of the walkable area.</summary>
     public Rgb WalkableColor { get; set; } = DefaultWalkableColor;
@@ -47,42 +50,58 @@ public class Minimap : IPatch, IPatchSettings
     public Rgb EdgeColor { get; set; } = DefaultEdgeColor;
     public double EdgeOpacity { get; set; } = DefaultEdgeOpacity;
 
+    public bool IsDefault =>
+        BoundaryColor == DefaultBoundaryColor && BoundaryOpacity == DefaultBoundaryOpacity &&
+        WalkableColor == DefaultWalkableColor && WalkableOpacity == DefaultWalkableOpacity &&
+        EdgeColor == DefaultEdgeColor && EdgeOpacity == DefaultEdgeOpacity;
+
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
-        var reveal = Number(Math.Clamp(Reveal, 0, 1));
+        if (GameTree.FindFile(root, "shaders/minimap_visibility_pixel.hlsl") is { } visibility)
+            plan.Add(visibility, Ascii(RevealFloor));
+
+        if (GameTree.FindFile(root, "shaders/minimap_blending_pixel.hlsl") is not { } blending)
+            return;
+
         var fill = Color(WalkableColor, 1.0, WalkableOpacity);
         var edge = Color(EdgeColor, EdgeGain, EdgeOpacity);
+        // Below the game's default alpha, fade the tint by reducing the lerp weight.
+        var opacity = Math.Clamp(BoundaryOpacity, 0, 1);
+        var alpha = Math.Max(opacity, ShaderBoundaryAlpha);
+        var weight = opacity < ShaderBoundaryAlpha ? $"{Number(opacity / ShaderBoundaryAlpha)}f * " : "";
+        var tint = BoundaryColor == DefaultBoundaryColor
+            ? $"float4(0.0f, 0.5f, 1.0f, {Number(alpha)}f)"
+            : Color(BoundaryColor, 1, alpha);
 
-        if (GameTree.FindFile(root, "shaders/minimap_visibility_pixel.hlsl") is { } visibility)
-            plan.Add(visibility, Ascii(text => RevealFloor(text, reveal)));
-
-        if (GameTree.FindFile(root, "shaders/minimap_blending_pixel.hlsl") is { } blending)
-            plan.Add(blending, Ascii(text => Recolor(text, fill, edge)));
+        plan.Add(blending, Ascii(text => Recolor(text, fill, edge, tint, weight)));
     }
 
     /// <summary>
     /// Adds a floor to the visibility value right after the fully revealed assignment. That line sits in an if
     /// without braces, so the floor is outside the if and applies to every pixel.
     /// </summary>
-    internal static string? RevealFloor(string text, string reveal)
+    internal static string? RevealFloor(string text)
     {
-        var line = $"\tres_color = max(res_color, {reveal}f);";
+        const string line = "\tres_color = max(res_color, 0.18f);";
         if (FloorLine.Match(text) is { Success: true } existing)
             return text.Replace(existing.Value, line, StringComparison.Ordinal);
 
-        var lines = text.Split("\r\n").ToList();
-        var index = lines.FindIndex(l => l.Contains(FullyRevealed, StringComparison.Ordinal));
+        var index = text.IndexOf(FullyRevealed, StringComparison.Ordinal);
         if (index < 0)
             return null;
-        lines.Insert(index + 1, line);
-        return string.Join("\r\n", lines);
+        var end = text.IndexOf('\n', index);
+        if (end < 0)
+            return text + (text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n") + line;
+        var newline = text[end - 1] == '\r' ? "\r\n" : "\n";
+        return text.Insert(end + 1, line + newline);
     }
 
-    internal static string? Recolor(string text, string fill, string edge)
+    internal static string? Recolor(string text, string fill, string edge, string tint = Blue, string weight = "")
     {
         if (!WalkableColorStatement.IsMatch(text) || !EdgeLerpStatement.IsMatch(text))
             return null;
         text = WalkableColorStatement.Replace(text, $"float4 walkable_color = {fill};", 1);
+        text = BoundaryTint.Replace(text, $"$1{tint}, {weight}", 1);
         return EdgeLerpStatement.Replace(text, $"float4 walkability_map_color = lerp(walkable_color, {edge}, walkable_to_edge_ratio);", 1);
     }
 
@@ -97,19 +116,24 @@ public class Minimap : IPatch, IPatchSettings
 
     public JsonObject? SaveSettings()
     {
+        if (IsDefault)
+            return null;
         var settings = new JsonObject();
-        if (Reveal != DefaultReveal) settings["reveal"] = Reveal;
+        if (BoundaryColor != DefaultBoundaryColor) settings["boundaryColor"] = BoundaryColor.Hex;
+        if (BoundaryOpacity != DefaultBoundaryOpacity) settings["boundaryOpacity"] = BoundaryOpacity;
         if (WalkableColor != DefaultWalkableColor) settings["walkableColor"] = WalkableColor.Hex;
         if (WalkableOpacity != DefaultWalkableOpacity) settings["walkableOpacity"] = WalkableOpacity;
         if (EdgeColor != DefaultEdgeColor) settings["edgeColor"] = EdgeColor.Hex;
         if (EdgeOpacity != DefaultEdgeOpacity) settings["edgeOpacity"] = EdgeOpacity;
-        return settings.Count == 0 ? null : settings;
+        return settings;
     }
 
     public void LoadSettings(JsonObject settings)
     {
         ResetSettings();
-        Reveal = ReadFraction(settings, "reveal") ?? Reveal;
+        BoundaryOpacity = ReadFraction(settings, "boundaryOpacity") ?? BoundaryOpacity;
+        if (settings["boundaryColor"] is JsonValue b && b.TryGetValue<string>(out var bHex) && Rgb.TryParse(bHex, out var bRgb))
+            BoundaryColor = bRgb;
         WalkableOpacity = ReadFraction(settings, "walkableOpacity") ?? WalkableOpacity;
         EdgeOpacity = ReadFraction(settings, "edgeOpacity") ?? EdgeOpacity;
         if (settings["walkableColor"] is JsonValue w && w.TryGetValue<string>(out var wHex) && Rgb.TryParse(wHex, out var wRgb))
@@ -120,7 +144,8 @@ public class Minimap : IPatch, IPatchSettings
 
     public void ResetSettings()
     {
-        Reveal = DefaultReveal;
+        BoundaryColor = DefaultBoundaryColor;
+        BoundaryOpacity = DefaultBoundaryOpacity;
         WalkableColor = DefaultWalkableColor;
         WalkableOpacity = DefaultWalkableOpacity;
         EdgeColor = DefaultEdgeColor;

@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace PoeRedux.Services;
 
-public static class GitHubUpdateChecker
+public static partial class GitHubUpdateChecker
 {
     private const string GitHubApiUrl = "https://api.github.com/repos/{0}/{1}/releases/latest";
     private static readonly HttpClient _httpClient = new()
@@ -16,6 +16,9 @@ public static class GitHubUpdateChecker
     };
 
     public record UpdateInfo(bool IsUpdateAvailable, string? LatestVersion, string? CurrentVersion, string? DownloadUrl);
+
+    [JsonSerializable(typeof(GitHubRelease))]
+    private sealed partial class ReleaseJson : JsonSerializerContext;
 
     private class GitHubRelease
     {
@@ -52,7 +55,7 @@ public static class GitHubUpdateChecker
             }
 
             var json = await response.Content.ReadAsStringAsync();
-            var release = JsonSerializer.Deserialize<GitHubRelease>(json);
+            var release = JsonSerializer.Deserialize(json, ReleaseJson.Default.GitHubRelease);
 
             if (release == null || release.PreRelease)
             {

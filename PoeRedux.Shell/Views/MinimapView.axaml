@@ -19,10 +19,18 @@
         <Border Height="170" CornerRadius="6" Background="#2A2D35" ClipToBounds="True">
           <Viewbox Stretch="Uniform" Margin="0,4">
             <Canvas Width="220" Height="160">
-              <Path Data="M 18,36 H 92 V 68 H 146 V 94 H 92 V 128 H 18 Z" Fill="{Binding WalkableBrush}"
+              <Path Data="M 112,58 H 84 V 32 H 30 L 16,46 V 128 H 84 V 102 H 112 Q 126,80 112,58 Z"
+                    Fill="{Binding WalkableBrush}" />
+              <Path Data="M 112,58 H 136 V 24 H 188 L 204,40 V 136 H 136 V 102 H 112 Q 126,80 112,58 Z"
+                    Fill="{Binding WalkableBrush}" Opacity="0.36" />
+              <Path Data="M 112,58 H 136 V 24 H 188 L 204,40 V 136 H 136 V 102 H 112 Q 126,80 112,58 Z"
+                    Fill="{Binding BoundaryBrush}" Opacity="0.26" />
+              <Path Data="M 112,58 Q 126,80 112,102" Stroke="{Binding BoundaryBrush}" StrokeThickness="8" Opacity="0.18" />
+              <Path Data="M 112,58 Q 126,80 112,102" Stroke="{Binding BoundaryBrush}" StrokeThickness="3" />
+              <Path Data="M 112,58 H 84 V 32 H 30 L 16,46 V 128 H 84 V 102 H 112"
                     Stroke="{Binding EdgeBrush}" StrokeThickness="2" StrokeJoin="Round" />
-              <Path Data="M 146,26 H 204 V 138 H 146 Z" Fill="{Binding WalkableBrush}" Stroke="{Binding EdgeBrush}"
-                    StrokeThickness="2" StrokeJoin="Round" Opacity="{Binding UnexploredOpacity}" />
+              <Path Data="M 112,58 H 136 V 24 H 188 L 204,40 V 136 H 136 V 102 H 112"
+                    Stroke="{Binding EdgeBrush}" StrokeThickness="2" StrokeJoin="Round" Opacity="0.36" />
             </Canvas>
           </Viewbox>
         </Border>
@@ -33,10 +41,12 @@
       </StackPanel>
 
       <Border Classes="row">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Unexplored opacity" VerticalAlignment="Center" />
-          <views:Stepper Grid.Column="1" Value="{Binding RevealPercent}" Minimum="0" Maximum="100" Step="1"
-                         Format="0'%'" AutomationProperties.Name="How strongly unexplored areas show" />
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Text="Boundary and tint" VerticalAlignment="Center" />
+          <views:ColorField Grid.Column="1" Color="{Binding BoundaryColor}" Margin="0,0,6,0" VerticalAlignment="Center"
+                            AutomationProperties.Name="Boundary and unexplored tint color" />
+          <views:Stepper Grid.Column="2" Value="{Binding BoundaryOpacityPercent}" Minimum="0" Maximum="100" Step="5"
+                         Format="0'%'" AutomationProperties.Name="Boundary and unexplored tint opacity" />
         </Grid>
       </Border>
       <Border Classes="row">

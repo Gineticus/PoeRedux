@@ -113,13 +113,20 @@ public sealed partial class MinimapViewModel : SettingsViewModel
         Reload();
     }
 
-    public override string Summary => $"{Math.Round(_minimap.Reveal * 100).ToString(CultureInfo.InvariantCulture)}% opacity";
+    public override string Summary => _minimap.IsDefault ? "Default" : "Custom";
 
-    [ObservableProperty] public partial double RevealPercent { get; set; }
-    [ObservableProperty] public partial Color WalkableColor { get; set; }
-    [ObservableProperty] public partial double WalkableOpacityPercent { get; set; }
-    [ObservableProperty] public partial Color EdgeColor { get; set; }
-    [ObservableProperty] public partial double EdgeOpacityPercent { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoundaryBrush))]
+    public partial Color BoundaryColor { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoundaryBrush))]
+    public partial double BoundaryOpacityPercent { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WalkableBrush))]
+    public partial Color WalkableColor { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WalkableBrush))]
+    public partial double WalkableOpacityPercent { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EdgeBrush))]
+    public partial Color EdgeColor { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EdgeBrush))]
+    public partial double EdgeOpacityPercent { get; set; }
 
     public IBrush WalkableBrush => new SolidColorBrush(WalkableColor, WalkableOpacityPercent / 100);
     public IBrush EdgeBrush => EdgeShade(EdgeColor, EdgeOpacityPercent / 100);
@@ -136,10 +143,10 @@ public sealed partial class MinimapViewModel : SettingsViewModel
         return new SolidColorBrush(Color.FromRgb(Hue(r), Hue(g), Hue(b)), peak);
     }
 
-    /// <summary>How strongly the drawing shows the part of the map nobody has walked.</summary>
-    public double UnexploredOpacity => RevealPercent / 100;
+    public IBrush BoundaryBrush => new SolidColorBrush(BoundaryColor, BoundaryOpacityPercent / 100);
 
-    partial void OnRevealPercentChanged(double value) => Push();
+    partial void OnBoundaryColorChanged(Color value) => Push();
+    partial void OnBoundaryOpacityPercentChanged(double value) => Push();
     partial void OnWalkableColorChanged(Color value) => Push();
     partial void OnWalkableOpacityPercentChanged(double value) => Push();
     partial void OnEdgeColorChanged(Color value) => Push();
@@ -147,12 +154,10 @@ public sealed partial class MinimapViewModel : SettingsViewModel
 
     private void Push()
     {
-        OnPropertyChanged(nameof(WalkableBrush));
-        OnPropertyChanged(nameof(EdgeBrush));
-        OnPropertyChanged(nameof(UnexploredOpacity));
         if (_loading)
             return;
-        _minimap.Reveal = Math.Round(RevealPercent) / 100;
+        _minimap.BoundaryColor = new Rgb(BoundaryColor.R, BoundaryColor.G, BoundaryColor.B);
+        _minimap.BoundaryOpacity = Math.Round(BoundaryOpacityPercent) / 100;
         _minimap.WalkableColor = new Rgb(WalkableColor.R, WalkableColor.G, WalkableColor.B);
         _minimap.WalkableOpacity = Math.Round(WalkableOpacityPercent) / 100;
         _minimap.EdgeColor = new Rgb(EdgeColor.R, EdgeColor.G, EdgeColor.B);
@@ -163,7 +168,8 @@ public sealed partial class MinimapViewModel : SettingsViewModel
     public override void Reload()
     {
         _loading = true;
-        RevealPercent = Math.Round(_minimap.Reveal * 100);
+        BoundaryColor = Color.FromRgb(_minimap.BoundaryColor.R, _minimap.BoundaryColor.G, _minimap.BoundaryColor.B);
+        BoundaryOpacityPercent = Math.Round(_minimap.BoundaryOpacity * 100);
         WalkableColor = Color.FromRgb(_minimap.WalkableColor.R, _minimap.WalkableColor.G, _minimap.WalkableColor.B);
         WalkableOpacityPercent = Math.Round(_minimap.WalkableOpacity * 100);
         EdgeColor = Color.FromRgb(_minimap.EdgeColor.R, _minimap.EdgeColor.G, _minimap.EdgeColor.B);
