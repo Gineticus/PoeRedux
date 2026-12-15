@@ -242,6 +242,69 @@ public class PatchTests
     }
 
     [Fact]
+    public void Delirium_StripsTheSecondScreenFogButLeavesOtherRigsAlone()
+    {
+        const string dir = "metadata/effects/weather_attachments/league_delirium/";
+        const string fog = dir + "guidingfog.ao";
+        const string wind = dir + "wind_stream_01.ao";
+        const string origin = "metadata/effects/spells/monsters_effects/league_delirium/fog_origin.ao";
+        var original = new Dictionary<string, byte[]>
+        {
+            [fog] = SyntheticGame.Utf16("version 3\r\nextends \"Metadata/FmtParent\"\r\n" +
+                "AttachedAnimatedObject { attached_object = \"<root> wind_stream_01.ao\" }\r\n" +
+                "client { AnimatedRender { RenderPasses = 'fog' } FixedMesh { fixed_mesh = \"fog.fmt\" } }"),
+            [wind] = SyntheticGame.Utf16("version 3\r\nextends \"Metadata/Parent\"\r\nAnimationController {}"),
+            [origin] = SyntheticGame.Utf16("version 3\r\nextends \"Metadata/Parent\"\r\nAnimationController {}"),
+        };
+        using var game = new SyntheticGame(original);
+        PatchResult Apply() => game.Use(i => PatchRunner.Run(i, [new Delirium()], PoeGame.PoE2));
+        Assert.Equal(1, Apply().FilesWritten);
+        var after = game.ReadAll();
+        var text = SyntheticGame.Text(after[fog]);
+        Assert.Contains("Metadata/FmtParent", text);
+        Assert.DoesNotContain("FixedMesh", text);
+        Assert.DoesNotContain("RenderPasses", text);
+        Assert.DoesNotContain("wind_stream", text);
+        Assert.Equal(original[wind], after[wind]);
+        Assert.Equal(original[origin], after[origin]);
+        Assert.Equal(0, Apply().FilesWritten);
+        game.Use(i => PatchRunner.Restore(i, PoeGame.PoE2));
+        Assert.Equal(original, game.ReadAll());
+    }
+
+    [Fact]
+    public void Poe2MarkersAreKeptByDefaultAndEachListCanBeEdited()
+    {
+        const string marker = "metadata/effects/spells/unblockable_marker";
+        const string pulse = marker + "/fx/pulse.pet";
+        const string pack = marker + "/epk/unblockable.epk";
+        const string fire = "metadata/particles/ground_effects/fire/fire.pet";
+        var files = new Dictionary<string, byte[]>
+        {
+            [pulse] = SyntheticGame.Utf16("pulse"),
+            [pack] = SyntheticGame.Utf16("pack"),
+            [fire] = SyntheticGame.Utf16("fire"),
+            ["data/balance/groundeffects.datc64"] = [0], // Folder exclusions must not read this table.
+        };
+        using var game = new SyntheticGame(files);
+        var patches = PatchCatalog.Create(PoeGame.PoE2).Where(p => p is Particles or Effects).ToArray();
+        Assert.Equal(2, patches.Length);
+        PatchResult Apply(params IPatch[] selected) => game.Use(i => PatchRunner.Run(i, selected, PoeGame.PoE2));
+        Assert.Equal(1, Apply(patches).FilesWritten);
+        Assert.Equal("0", SyntheticGame.Text(game.ReadAll()[fire]));
+        var particles = patches.OfType<Particles>().Single();
+        particles.Kept.Remove(marker);
+        var loaded = new Particles(PoeGame.PoE2);
+        loaded.LoadSettings(particles.SaveSettings()!);
+        Assert.Equal(1, Apply(loaded, new Effects(PoeGame.PoE2)).FilesWritten);
+        var after = game.ReadAll();
+        Assert.Equal("0", SyntheticGame.Text(after[pulse]));
+        Assert.Equal(files[pack], after[pack]);
+        Assert.All(PatchCatalog.Create(PoeGame.PoE1).OfType<FolderSweepPatch>(), patch =>
+            Assert.DoesNotContain(marker, patch.Kept));
+    }
+
+    [Fact]
     public void EffectSweeps_EmptyTheirFiles_AndLeaveShopEffectsToTheirOwnPatch()
     {
         string Ao = string.Join("\r\n", "version 3", "extends \"Metadata/Parent\"", "", "client", "{",

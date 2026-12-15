@@ -14,6 +14,11 @@ public class Delirium : IPatch
         var transform = Utf16.Edit(Edit);
         foreach (var file in GameTree.FindFiles(GameTree.FindDirectory(root, "metadata/effects/environment/league_affliction"), ".ao", ".aoc"))
             plan.Add(file, transform);
+
+        // PoE 2 also draws a full-screen mesh with GuidingFogFlatRelative and attaches wind_stream_01.
+        // Strip the parent only. The wind object has its own rig, unrelated to the ash weather rig.
+        if (GameTree.FindFile(root, "metadata/effects/weather_attachments/league_delirium/guidingfog.ao") is { } guidingFog)
+            plan.Add(guidingFog, Utf16.Edit(data => data.Contains("Metadata/FmtParent", StringComparison.Ordinal) ? Edit(data) : null));
     }
 
     // The game's files end their lines with CR LF.

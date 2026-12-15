@@ -1,5 +1,6 @@
 using LibBundle3.Nodes;
 using PoeRedux.Helpers;
+using PoeRedux.Models;
 
 namespace PoeRedux.Patches;
 
@@ -8,7 +9,7 @@ namespace PoeRedux.Patches;
 // ships empty. Shop effects live in their own patch, so the other two leave metadata/effects/microtransactions alone.
 
 /// <summary>Empties the particle emitters (.pet) and trails (.trl) of the whole game, shop effects aside.</summary>
-public class Particles : FolderSweepPatch
+public class Particles(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
 {
     // What the game's own empty particle files hold.
     internal static readonly FileTransform Blank = _ => Utf16.WithBom("0");
@@ -23,6 +24,8 @@ public class Particles : FolderSweepPatch
     // League mechanics, bosses and what the player clicks on: the particles show what to do or what to avoid.
     public override IReadOnlyList<string> DefaultKept { get; } =
     [
+        .. game == PoeGame.PoE2 ? Poe2Effects.Shared : [],
+        .. game == PoeGame.PoE2 ? Poe2Effects.Particles : [],
         // Items, map devices, NPCs, portals and waypoints
         "metadata/items",
         "metadata/mapdevices",
@@ -139,7 +142,7 @@ public class Particles : FolderSweepPatch
 /// scripts put on a model with AddEffectPack, such as buffs, auras, ailments and monster mods. In objects (.ao) it
 /// empties the blocks that draw effects (see <see cref="EffectBlocks"/>).
 /// </summary>
-public class Effects : FolderSweepPatch
+public class Effects(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
 {
     // An effect pack with nothing in it.
     internal static readonly FileTransform Blank = _ => Utf16.WithBom("");
@@ -165,6 +168,8 @@ public class Effects : FolderSweepPatch
     // League mechanics, bosses and what the player clicks on: the effect is the warning or the way.
     public override IReadOnlyList<string> DefaultKept { get; } =
     [
+        .. game == PoeGame.PoE2 ? Poe2Effects.Shared : [],
+        .. game == PoeGame.PoE2 ? Poe2Effects.Objects : [],
         // Items, map devices, NPCs, the terrain and quest objects
         "metadata/effects/quest",
         "metadata/items",

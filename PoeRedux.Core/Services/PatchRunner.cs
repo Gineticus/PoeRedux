@@ -122,6 +122,8 @@ public static class PatchRunner
             ReadAndDecide(work, store, changed, progress);
 
             var toWrite = work.Where(w => w.Outcome is Outcome.Write or Outcome.Restore).ToList();
+            if (index is PatchIndex patchIndex && toWrite.Count > 0)
+                patchIndex.PrepareWrites(toWrite.Select(w => w.Record));
             using var session = store.BeginSession();
             for (var i = 0; i < toWrite.Count; i++)
             {
@@ -149,6 +151,10 @@ public static class PatchRunner
             {
                 progress?.Report(new(PatchStage.Saving, 0, 0));
                 index.Save();
+                // Until Save succeeds, a retry still needs to recognize the previous patched bytes.
+                foreach (var item in toWrite)
+                    if (item.Outcome == Outcome.Restore)
+                        store.RecordOriginal(item.Path, item.RestoredHash!);
                 store.KeepLatestWrites();
                 store.Save();
             }
@@ -183,9 +189,6 @@ public static class PatchRunner
                     ? new BackupEntry { Archive = newArchive, Original = BackupStore.Hash(original) }
                     : store.Find(path)!;
                 store.RecordWrite(path, entry, item.WrittenHash!);
-                break;
-            case Outcome.Restore:
-                store.RecordOriginal(path, item.RestoredHash!);
                 break;
         }
     }

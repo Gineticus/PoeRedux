@@ -25,11 +25,13 @@ public static class GameIndex
         }
         finally
         {
-            // The index has millions of records. Once it is closed, the .NET GC keeps the freed memory
-            // (about 3 GB for PoE 2) for later use; an aggressive collection returns it so the game can use it.
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            ReleaseMemory();
         }
     }
+
+    // Call after the frame holding the index and its millions of records has returned.
+    internal static void ReleaseMemory() =>
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
     // Kept out of line, so that nothing in Use still points to the index during the collection.
     [MethodImpl(MethodImplOptions.NoInlining)]

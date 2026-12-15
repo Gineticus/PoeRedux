@@ -41,24 +41,36 @@ public class GgpkTests
         Assert.True(after[ui]!.Length > original[ui].Length);
         Assert.Equal(original[other], after[other]);
         Assert.Equal(0, Apply(path, patches).FilesWritten);
-        CheckBundle();
+        CheckBundle(0);
 
         var restored = GameIndex.Use(path, false, index => PatchRunner.Restore(index, PoeGame.PoE2));
         Assert.Equal(2, restored.FilesRestored);
         var contents = GameIndex.ReadFiles(path, files);
         foreach (var name in files)
             Assert.Equal(original[name], contents[name]);
-        CheckBundle();
+        CheckBundle(1);
+        for (var cycle = 0; cycle < 5; cycle++)
+        {
+            Assert.Equal(2, Apply(path, patches).FilesWritten);
+            CheckBundle(0);
+            Assert.Equal(2, GameIndex.Use(path, false, index => PatchRunner.Restore(index, PoeGame.PoE2)).FilesRestored);
+            CheckBundle(1);
+            var restoredFiles = GameIndex.ReadFiles(path, files);
+            foreach (var name in files)
+                Assert.Equal(original[name], restoredFiles[name]);
+        }
 
-        void CheckBundle()
+        void CheckBundle(int number)
         {
             using var archive = new LibBundledGGPK3.BundledGGPK(path, false);
             Assert.False(archive.Root.TryFindNode("Bundles2/LibGGPK3", out _));
             var records = archive.Index.Bundles.ToArray();
             Assert.Equal(2, records.Length);
-            Assert.True(archive.Root.TryFindNode("Bundles2/Folders/PoeRedux_0.bundle.bin", out _));
-            Assert.Equal("Folders/PoeRedux_0.bundle.bin", records[1].Path);
+            Assert.True(archive.Root.TryFindNode($"Bundles2/Folders/PoeRedux_{number}.bundle.bin", out _));
+            Assert.False(archive.Root.TryFindNode($"Bundles2/Folders/PoeRedux_{1 - number}.bundle.bin", out _));
+            Assert.Equal($"Folders/PoeRedux_{number}.bundle.bin", records[1].Path);
             Assert.Equal(2, records[1].Files.Count);
+            Assert.Equal(records[1].Files.Sum(f => f.Size), records[1].UncompressedSize);
             var bundle = records[0];
             Assert.Equal("Folders/test/bundle0.bundle.bin", bundle.Path);
             Assert.Single(bundle.Files);

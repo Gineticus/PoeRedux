@@ -1,5 +1,6 @@
 using PoeRedux.Models;
 using PoeRedux.Services;
+using System.Runtime.CompilerServices;
 
 namespace PoeRedux.Data;
 
@@ -21,6 +22,20 @@ public static class MinimapIconPictures
     /// </summary>
     /// <exception cref="InvalidDataException">The game has no MinimapIcons table, or it cannot be read.</exception>
     public static (List<MinimapIconPicture> Icons, string? SheetProblem) Read(string indexPath, PoeGame game)
+    {
+        try
+        {
+            return ReadCore(indexPath, game);
+        }
+        finally
+        {
+            // ReadFiles opens a separate, read-only index. Drop it and the decoded sheet together.
+            GameIndex.ReleaseMemory();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (List<MinimapIconPicture>, string?) ReadCore(string indexPath, PoeGame game)
     {
         var table = TablePath(game);
         var files = GameIndex.ReadFiles(indexPath, [table, MinimapIconSheet.GamePath]);

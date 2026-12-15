@@ -63,13 +63,87 @@ public class BackupFlowTests
         Assert.False(Directory.Exists(Path.Combine(directory, "LibGGPK3")));
 
         Restore(game);
-        Assert.Equal(custom, BundlePath());
+        var restored = occupied ? "Folders/PoeRedux_2.bundle.bin" : "Folders/PoeRedux_1.bundle.bin";
+        Assert.Equal(restored, BundlePath());
         Assert.Equal(2, game.Use(index => index.Bundles.Length));
-        Assert.True(File.Exists(Path.Combine(directory, custom)));
+        Assert.True(File.Exists(Path.Combine(directory, restored)));
+        Assert.False(File.Exists(Path.Combine(directory, custom)));
         Assert.Equal(bytes, File.ReadAllBytes(source));
         Assert.Equal(original, game.ReadAll());
         if (occupied)
             Assert.Equal(neighbor, File.ReadAllBytes(first));
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(1024)]
+    public void RepeatedApplyAndRestoreKeepOnlyLiveBytes(int maxSize)
+    {
+        var original = Files();
+        using var game = new SyntheticGame(original);
+        var directory = Path.Combine(Path.GetDirectoryName(game.IndexPath)!, "Folders");
+        long? applied = null, restored = null;
+        for (var cycle = 0; cycle < 6; cycle++)
+        {
+            Run([new EnvironmentLayers(), new LoadingScreen()]);
+            CheckSize(ref applied);
+            Run(null);
+            CheckSize(ref restored);
+            Assert.Equal(original, game.ReadAll());
+        }
+
+        void Run(IPatch[]? patches) => GameIndex.Use(game.IndexPath, patches != null, index =>
+        {
+            index.MaxBundleSize = maxSize;
+            return patches == null ? PatchRunner.Restore(index, Game) : PatchRunner.Run(index, patches, Game);
+        });
+
+        void CheckSize(ref long? previous)
+        {
+            var files = Directory.GetFiles(directory, "PoeRedux_*.bundle.bin");
+            game.Use(index =>
+            {
+                var bundles = index.Bundles.ToArray().Skip(1).ToArray();
+                Assert.Equal(files.Length, bundles.Length);
+                foreach (var b in bundles)
+                {
+                    Assert.NotEmpty(b.Files);
+                    Assert.Equal(b.Files.Sum(f => f.Size), b.UncompressedSize);
+                }
+                return 0;
+            });
+            var size = files.Sum(f => new FileInfo(f).Length);
+            Assert.Equal(previous ??= size, size);
+        }
+    }
+
+    [Fact]
+    public void InterruptedRestoreKeepsThePreviousBundleAndCanBeRetried()
+    {
+        var original = Files();
+        using var game = new SyntheticGame(original);
+        Apply(game, new EnvironmentLayers(), new LoadingScreen());
+        var patched = game.ReadAll();
+        var indexBytes = File.ReadAllBytes(game.IndexPath);
+        var dir = Path.Combine(Path.GetDirectoryName(game.IndexPath)!, "Folders");
+
+        Assert.Throws<OperationCanceledException>(() => GameIndex.Use(game.IndexPath, false,
+            index => PatchRunner.Restore(index, Game, new StopBeforeSave())));
+
+        Assert.Equal(indexBytes, File.ReadAllBytes(game.IndexPath));
+        Assert.Single(Directory.GetFiles(dir, "PoeRedux_*.bundle.bin"));
+        Assert.Equal(patched, game.ReadAll());
+        Assert.Equal(4, Restore(game).FilesRestored);
+        Assert.Equal(original, game.ReadAll());
+    }
+
+    private sealed class StopBeforeSave : IProgress<PatchProgress>
+    {
+        public void Report(PatchProgress value)
+        {
+            if (value.Stage == PatchStage.Saving)
+                throw new OperationCanceledException();
+        }
     }
 
     [Fact]
