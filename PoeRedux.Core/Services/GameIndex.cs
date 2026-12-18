@@ -17,21 +17,24 @@ public static class GameIndex
     /// Whether to read the file paths. Apply needs them to build the file tree. Restore finds files by
     /// path hash and skips this, which saves 2 s on PoE 1 and 3.5 s on PoE 2.
     /// </param>
-    public static T Use<T>(string path, bool parsePaths, Func<LibBundle3.Index, T> action)
+    public static T Use<T>(string path, bool parsePaths, Func<LibBundle3.Index, T> action) =>
+        WithCleanup(() => OpenAndRun(path, parsePaths, action));
+
+    internal static T ReadOnly<T>(string path, Func<LibBundle3.Index, T> read) =>
+        WithCleanup(() => OpenReadOnly(path, read));
+
+    // Release the index and decoded resources after the frame holding them has returned.
+    private static T WithCleanup<T>(Func<T> run)
     {
         try
         {
-            return OpenAndRun(path, parsePaths, action);
+            return run();
         }
         finally
         {
-            ReleaseMemory();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         }
     }
-
-    // Call after the frame holding the index and its millions of records has returned.
-    internal static void ReleaseMemory() =>
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
     // Kept out of line, so that nothing in Use still points to the index during the collection.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -64,19 +67,37 @@ public static class GameIndex
     /// quick and the game may be running.
     /// </summary>
     public static Dictionary<string, byte[]?> ReadFiles(string path, IReadOnlyList<string> gamePaths)
+        => OpenReadOnly(path, index => gamePaths.ToDictionary(
+            p => p,
+            p => index.TryGetFile(p, out var record) ? record.Read().ToArray() : null,
+            StringComparer.Ordinal));
+
+    internal static byte[] ReadRequired(this LibBundle3.Index index, string path) =>
+        index.TryGetFile(path, out var file) ? file.Read().ToArray()
+            : throw new InvalidDataException($"The game has no {path}.");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static T OpenReadOnly<T>(string path, Func<LibBundle3.Index, T> read)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         if (path.EndsWith(".ggpk", StringComparison.OrdinalIgnoreCase))
         {
             using var ggpk = new BundledGGPK(stream, false, false);
-            return Read(ggpk.Index);
+            return read(ggpk.Index);
         }
-        using var index = new LibBundle3.Index(stream, false, false, new LibBundle3.DriveBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!));
-        return Read(index);
+        using var index = new LibBundle3.Index(stream, false, false, new SharedBundleFactory(Path.GetDirectoryName(Path.GetFullPath(path))!));
+        return read(index);
+    }
 
-        Dictionary<string, byte[]?> Read(LibBundle3.Index index) => gamePaths.ToDictionary(
-            p => p,
-            p => index.TryGetFile(p, out var record) ? record.Read().ToArray() : null,
-            StringComparer.Ordinal);
+    /// <summary>Opens bundles read-only and lets a running game keep them open.</summary>
+    private sealed class SharedBundleFactory(string root) : LibBundle3.IBundleFactory
+    {
+        public LibBundle3.Bundle GetBundle(LibBundle3.Records.BundleRecord record) => new(
+            new FileStream(Path.Combine(root, record.Path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
+            false, record);
+
+        public Stream CreateBundle(string bundlePath) => throw new NotSupportedException("The game files are opened read-only.");
+
+        public bool DeleteBundle(string bundlePath) => throw new NotSupportedException("The game files are opened read-only.");
     }
 }

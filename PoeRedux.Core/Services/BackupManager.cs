@@ -12,6 +12,9 @@ namespace PoeRedux.Services;
 /// </summary>
 public sealed class BackupEntry
 {
+    // Added by Redux. There is no original file to archive or write back.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Created { get; set; }
     /// <summary>Archive file name (poe2.zip, poe2.3.zip) that holds the original bytes.</summary>
     public required string Archive { get; set; }
 
@@ -27,7 +30,7 @@ public sealed class BackupEntry
 
     /// <summary>True for an entry read from an archive written before hashes were kept.</summary>
     [JsonIgnore]
-    public bool Legacy => Original is null;
+    public bool Legacy => !Created && Original is null;
 
     /// <summary>Whether the game file holds bytes PoE Redux wrote, as far as this entry knows.</summary>
     [JsonIgnore]
@@ -96,7 +99,7 @@ public sealed class BackupStore
             foreach (var (path, entry) in manifest.Files)
             {
                 // An entry whose archive is gone cannot be restored; drop it rather than fail later.
-                if (names.Contains(entry.Archive))
+                if (entry.Created || names.Contains(entry.Archive))
                     entries[path] = entry;
             }
             return new BackupStore(game, entries, archives);

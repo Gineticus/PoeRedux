@@ -117,12 +117,12 @@ internal static class RenderMode
                             // its search first. The icons are read from the game file when the panel opens.
                             await Task.Delay(2500);
                             var iconButton = window.GetVisualDescendants().OfType<Button>()
-                                .FirstOrDefault(b => b.Flyout is Flyout && b.DataContext is IconChoiceViewModel);
-                            if (iconButton?.DataContext is IconChoiceViewModel choice)
+                                .FirstOrDefault(b => b.Flyout is Flyout && b.DataContext is IconPickerViewModel);
+                            if (iconButton?.DataContext is IconPickerViewModel choice)
                                 choice.Search = id == "@iconsearch" ? "boss" : "";
                             iconButton?.Flyout?.ShowAt(iconButton);
                             if (iconButton is not null)
-                                MonsterIconsView.ScrollToPicked(iconButton);
+                                IconPickerView.ScrollToPicked(iconButton);
                             await Task.Delay(1200);
                             Save(window, Path.Combine(outDir, $"{game}-{id.TrimStart('@')}-{width}x{height}.png"));
                             iconButton?.Flyout?.Hide();

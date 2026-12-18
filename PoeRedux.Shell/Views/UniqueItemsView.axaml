@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PoeRedux.ViewModels"
+             x:Class="PoeRedux.Views.UniqueItemsView"
+             x:DataType="vm:UniqueItemsViewModel">
+  <Border Background="{StaticResource StageBrush}" CornerRadius="8" Padding="4">
+    <Grid RowDefinitions="Auto,*" RowSpacing="6">
+      <Grid ColumnDefinitions="*,Auto" Margin="4,4,4,0">
+        <TextBox Text="{Binding ItemSearch}" PlaceholderText="Search unique items" AutomationProperties.Name="Search unique items" />
+        <ComboBox Grid.Column="1" Margin="6,0,0,0" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}"
+                  Width="112" VerticalAlignment="Stretch" AutomationProperties.Name="Filter unique items">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:UniqueFilter">
+              <TextBlock Text="{Binding Converter={x:Static vm:LabelConverter.Instance}}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </Grid>
+      <TextBlock Grid.Row="1" Classes="muted" TextWrapping="Wrap" Margin="8,4"
+                 Text="{Binding CatalogNote}" IsVisible="{Binding CatalogNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ListBox Grid.Row="1" ItemsSource="{Binding Choices}" Grid.IsSharedSizeScope="True"
+               ScrollViewer.AllowAutoHide="False"
+               Background="Transparent" BorderThickness="0" Padding="0"
+               IsVisible="{Binding CatalogNote, Converter={x:Static ObjectConverters.IsNull}}">
+        <!-- Keep virtualization for large catalogs without a second selection highlight. -->
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Template">
+              <ControlTemplate>
+                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  HorizontalContentAlignment="Stretch" />
+              </ControlTemplate>
+            </Setter>
+          </Style>
+        </ListBox.Styles>
+      </ListBox>
+    </Grid>
+  </Border>
+</UserControl>

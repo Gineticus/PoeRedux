@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PoeRedux.ViewModels"
+             x:Class="PoeRedux.Views.IconPickerView"
+             x:DataType="vm:IconPickerViewModel">
+  <UserControl.Styles>
+    <!-- The icon button in the settings panel: the picked icon at minimap size. -->
+    <Style Selector="Button.iconpick">
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="MinWidth" Value="38" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- A cell of the icon grid: no frame until hovered; the picked one keeps an accent frame. -->
+    <Style Selector="Button.iconcell">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Margin" Value="1" />
+      <Setter Property="Padding" Value="3" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.iconcell:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="BorderBrush" Value="#4A4F5C" />
+    </Style>
+    <Style Selector="Button.iconcell.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <Button Classes="outline iconpick" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
+    <Panel>
+      <Image Source="{Binding Picture}" Width="32" Height="32" IsVisible="{Binding HasPicture}"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" Classes="small" MaxWidth="180"
+                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+    </Panel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight">
+        <StackPanel Spacing="8" Width="306">
+          <TextBox Text="{Binding Search}" PlaceholderText="Search icons by name" />
+          <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap"
+                     IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="muted" Text="No icon names match." IsVisible="{Binding HasNoMatches}" />
+          <ScrollViewer MaxHeight="216">
+            <ItemsControl ItemsSource="{Binding Matches}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:IconViewModel">
+                  <Button Classes="iconcell" Classes.selected="{Binding IsSelected}"
+                          ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                          Command="{Binding $parent[ItemsControl].((vm:IconPickerViewModel)DataContext).PickCommand}"
+                          CommandParameter="{Binding}">
+                    <Panel>
+                      <Image Source="{Binding Picture}" Width="30" Height="30" IsVisible="{Binding HasPicture}"
+                             RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <TextBlock Text="{Binding Name}" IsVisible="{Binding !HasPicture}" FontSize="9"
+                                 TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                    </Panel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Classes="secondary" Text="{Binding Name, StringFormat='In use: {0}'}" />
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

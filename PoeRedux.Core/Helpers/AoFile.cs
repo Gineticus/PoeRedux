@@ -18,6 +18,14 @@ internal static class AoFile
     public static string EmptyClientBlocks(string data, IReadOnlySet<string> empty) =>
         StripClientBlocks(data, name => !empty.Contains(name), leaveEmptyBlocks: true);
 
+    public static string EmptyTopLevelBlock(string data, string name)
+    {
+        if (!FindTopLevelBlock(data, name, out var open))
+            return data;
+        var close = FindMatchingBrace(data, open);
+        return close > open + 1 ? data.Remove(open + 1, close - open - 1) : data;
+    }
+
     private static string StripClientBlocks(string data, Func<string, bool> keep, bool leaveEmptyBlocks)
     {
         // The client block must not be inside a string, comment or bracketed region.

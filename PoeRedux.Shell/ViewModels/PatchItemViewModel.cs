@@ -77,7 +77,7 @@ public sealed partial class PatchGroupViewModel : ObservableObject
     // clear effects. A patch missing here (a new one) goes to the end of the last column.
     private static readonly string[][] Columns =
     [
-        ["camera", "minimap", "color-mods", "monster-icons", "atlas-fog", "monster-hp"],
+        ["camera", "minimap", "color-mods", "monster-icons", "unique-items", "atlas-fog", "monster-hp"],
         ["environment", "light", "shadow", "post-process", "delirium", "corpse"],
         ["particles", "effects", "mtx", "loading-screen", "black-screen"],
     ];

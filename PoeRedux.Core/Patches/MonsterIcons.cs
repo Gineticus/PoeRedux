@@ -48,8 +48,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// <summary>The rarity switches; the bit 1 &lt;&lt; index is the rarity in the RarityMask of EnemiesNearbyTracker.</summary>
     internal static readonly string[] Rarities = ["normal", "magic", "rare", "unique"];
 
-    // Object types that draw nothing but a minimap icon: no Render, no Targetable. Copies made with SpawnObject are the
-    // markers. Checked on 4 Dec 2026. The game has no Metadata/Test/Marker (looked up by path hash in both games).
+    // Stock object paths referenced by the original game fixtures.
     internal const string Poe1MarkerType = "Metadata/Terrain/Leagues/Heist/Objects/HeistPatrolMinimapIcon";
     // In PoE 2 monsters show only within about the minimap's radius, because the client learns of a monster only that
     // close: a marker left behind when the player walks away stays on the minimap (checked in game on 4 Dec 2026), so
@@ -62,18 +61,34 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     internal const string Poe2MarkerType = "Metadata/Terrain/Gallows/Leagues/Incursion/Objects/MinimapIcons/IncursionRoomMinimapIcon";
 
     /// <summary>
-    /// The tracker type of each rarity, in the order of <see cref="Rarities"/>. EnemiesNearbyTracker finds the enemies
-    /// of the object that runs it, so a tracker must be on the player's team: these four types are only BaseEvents and
-    /// Positioned { team = 1 }, the same in both games, and no game script uses them (checked on 4 Dec 2026). A copy of
-    /// a type on the monsters' team (team 0, as the first version used) finds nothing.
+    /// One object type per rarity, in the order of <see cref="Rarities"/>. Each embeds its own rarity mask.
     /// </summary>
     internal static readonly string[] TrackerTypes =
     [
-        "Metadata/MiscellaneousObjects/TargetMarker1",
-        "Metadata/MiscellaneousObjects/TargetMarker2",
-        "Metadata/MiscellaneousObjects/TargetMarker3",
-        "Metadata/MiscellaneousObjects/TargetMarker4",
+        "Metadata/PoeRedux/MonsterTrackerNormal",
+        "Metadata/PoeRedux/MonsterTrackerMagic",
+        "Metadata/PoeRedux/MonsterTrackerRare",
+        "Metadata/PoeRedux/MonsterTrackerUnique",
     ];
+
+    // EnemiesNearbyTracker finds enemies of its owner, so the tracker belongs to the player's team.
+    private const string TrackerTemplate = """
+        version 3
+        extends "nothing"
+
+        BaseEvents
+        {
+            client_only = true
+            no_serialise = true
+        }
+
+        Positioned
+        {
+            object_size = 0
+            blocking = false
+            team = 1
+        }
+        """;
 
     /// <summary>
     /// Ranges of EnemiesNearbyTracker: a monster nearer than the inner one gets its rarity's icon, one farther than the
@@ -133,7 +148,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     }
 
     // MinimapIcons Ids are letters, digits and underscores ("G4_4_2BossActive"). The name goes into a script as is.
-    private static bool IsIconName(string? name) =>
+    internal static bool IsIconName(string? name) =>
         name is { Length: > 0 and <= 100 } && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     private static string SettingKey(string switchId) => switchId == "bosses" ? "bossIcon" : switchId + "Icon";
@@ -210,16 +225,12 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         if (on.Count == 0)
             return;
 
-        var stats = ReadIds(root, (game == PoeGame.PoE2 ? "data/balance/" : "data/") + "stats.datc64");
-        var icons = ReadIds(root, MinimapIconPictures.TablePath(game));
-        if (stats is null || icons is null)
+        var iconRows = plan.IdRows(root, MinimapIconPictures.TablePath(game));
+        if (iconRows is null || HasIconStat(root) is not bool hasIconStat)
         {
             _notes.Add("stats.datc64 or minimapicons.datc64 not found, nothing changed");
             return;
         }
-        var iconRows = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var row = 0; row < icons.Count; row++)
-            iconRows.TryAdd(icons[row], row);
 
         // A stat or icon the game no longer has is never written: the client could refuse the file. A picked icon
         // that a game update removed is replaced by the default one.
@@ -235,12 +246,10 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
             _notes.Add($"no minimap icon {fallback}");
             return null;
         }
-        var hasIconStat = stats.Contains("monster_minimap_icon");
         if (!hasIconStat)
             _notes.Add("no stat monster_minimap_icon");
 
-        var markerType = game == PoeGame.PoE2 ? Poe2MarkerType : Poe1MarkerType;
-        var markerPath = OtFile.Key(markerType) + ".ot";
+        var needsMarker = false;
         var monsterScriptAdded = false;
 
         // Monsters by rarity. Distant monsters: every monster gets a marker with the distant icon as soon as the client
@@ -251,22 +260,22 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         {
             // A tracker per shown rarity; with distant icons also one per rarity that is off, which hides them.
             var trackers = Enumerable.Range(0, Rarities.Length).Where(r => rarityIcons[r] is not null || farIcon is not null).ToList();
-            var trackerPaths = trackers.Select(r => OtFile.Key(TrackerTypes[r]) + ".ot").ToList();
-            var missing = new[] { MonsterFile, CharacterFile, markerPath }.Concat(trackerPaths)
+            var missing = new[] { MonsterFile, CharacterFile }
                 .FirstOrDefault(path => GameTree.FindFile(root, path) is null);
             if (missing is not null)
                 _notes.Add($"monsters by rarity: no {missing}, nothing changed");
             else
             {
-                var monsterScript = MonsterScript(markerType, farIcon);
+                var monsterScript = MonsterScript(farIcon);
                 plan.Add(GameTree.FindFile(root, MonsterFile)!, Utf16.Edit(text => AddClientScript(text, monsterScript)));
                 monsterScriptAdded = true;
+                needsMarker = true;
                 var characterScript = CharacterScript(trackers);
                 plan.Add(GameTree.FindFile(root, CharacterFile)!, Utf16.Edit(text => AddClientScript(text, characterScript)));
-                for (var i = 0; i < trackers.Count; i++)
+                foreach (var rarity in trackers)
                 {
-                    var script = TrackerScript(markerType, trackers[i], rarityIcons[trackers[i]], farIcon);
-                    plan.Add(GameTree.FindFile(root, trackerPaths[i])!, Utf16.Edit(text => AddClientScript(text, script)));
+                    var script = TrackerScript(MinimapMarker.Type, rarity, rarityIcons[rarity], farIcon);
+                    plan.AddObject(TrackerTypes[rarity], Utf16.WithBom(TrackerTemplate + "\r\n\r\nclient\r\n{\r\n" + script + "}\r\n"));
                 }
             }
         }
@@ -294,30 +303,31 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         // League objects and beasts (MonsterIcons.Objects.cs).
         if (Objects.Any(o => on.Contains(o.Id)))
         {
-            if (GameTree.FindFile(root, markerPath) is null)
-                _notes.Add($"objects: no {markerType}, nothing changed");
-            else if (CollectObjects(root, plan, on, markerType, PickedIcon) && !monsterScriptAdded
-                     && hasIconStat && GameTree.FindFile(root, MonsterFile) is { } monsterFile)
+            var (objects, beasts) = CollectObjects(root, plan, on, PickedIcon);
+            needsMarker |= objects;
+            if (beasts && !monsterScriptAdded && hasIconStat && GameTree.FindFile(root, MonsterFile) is { } monsterFile)
             {
                 // A beast's marker is moved and deleted by the monster script.
-                var beastMoves = MonsterScript(markerType, null);
+                var beastMoves = MonsterScript(null);
                 plan.Add(monsterFile, Utf16.Edit(text => AddClientScript(text, beastMoves)));
             }
         }
+        if (needsMarker)
+            MinimapMarker.Register(plan);
     }
 
-    /// <summary>The first column (the Id) of every row of a table, or null when the table is missing or unreadable.</summary>
-    private static List<string>? ReadIds(DirectoryNode root, string path)
+    private bool? HasIconStat(DirectoryNode root)
     {
+        var path = game == PoeGame.PoE2 ? "data/balance/stats.datc64" : "data/stats.datc64";
         if (GameTree.FindFile(root, path) is not { } file)
             return null;
         try
         {
-            var table = new Dat64(file.Record.Read().ToArray());
-            var ids = new List<string>(table.RowCount);
-            for (var row = 0; row < table.RowCount; row++)
-                ids.Add(table.String(row, 0));
-            return ids;
+            var stats = new Dat64(file.Record.Read().ToArray());
+            for (var row = 0; row < stats.RowCount; row++)
+                if (stats.String(row, 0) == "monster_minimap_icon")
+                    return true;
+            return false;
         }
         catch (InvalidDataException)
         {
@@ -346,7 +356,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
 
     /// <summary>
     /// monster.ot: marks monsters that get no marker, moves a monster's marker along with it and deletes the marker
-    /// when the monster dies or goes away. The marker itself is made by a tracker (<see cref="TrackerScript"/>).
+    /// when the monster dies or goes away. Distant markers can exist before a tracker sees the monster.
     /// </summary>
     /// <remarks>
     /// No marker for monsters with an owner (minions, the player's included), the league masters, and monsters that
@@ -358,10 +368,9 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// so the component order of monsters stays the same.
     /// </remarks>
     /// <param name="farIcon">
-    /// The distant icon: when not null, every monster that gets a marker gets it (a copy of <paramref name="markerType"/>)
-    /// as soon as the client makes the monster, with this icon until a tracker reaches it.
+    /// Icon to show before a tracker reaches the monster, or null when distant icons are off.
     /// </param>
-    internal static string MonsterScript(string markerType, string? farIcon) => Script([
+    private static string MonsterScript(string? farIcon) => Script([
         ScriptMarker,
         "BaseEvents",
         "{",
@@ -370,16 +379,25 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         "\t\tIfTypeContains( 'Masters', () { this.poeredux_skip = 1; }, () {} );",
         "\t\tIfStat( monster_minimap_icon, 0, {}, { this.poeredux_skip = 1; } );",
         "\t\tIfExists( this.poeredux_skip, {}, () { this.poeredux_monster = 1; } );",
-        // Made only for a living monster. Making it for sleeping ones too (and again on on_wake) did not show PoE 2
-        // monsters outside the minimap's radius either (4 Dec 2026).
-        .. (farIcon is null ? Array.Empty<string>() : new[] { "\t\tIfExists( this.poeredux_monster, () { IfAlive( { Call( poeredux_icon_far ); } ); } );" }),
+        // A sleeping monster can exist before it reports alive. Life events handle corpses.
+        .. (farIcon is null ? Array.Empty<string>() : new[] { "\t\tIfExists( this.poeredux_monster, () { Call( poeredux_icon_far ); } );" }),
+        "\t}",
+        "\ton_wake = {",
+        "\t\tIfDead( {}, {",
+        "\t\t\tIfExists( this.poeredux_monster, () {",
+        "\t\t\t\tIfExists( this.poeredux_special, {}, () {",
+        farIcon is null
+            ? "\t\t\t\t\tCall( poeredux_icon_show );"
+            : "\t\t\t\t\tIfExists( this.poeredux_icon_hidden, {}, () { Call( poeredux_icon_far ); } );",
+        "\t\t\t\t} );",
+        "\t\t\t} );",
+        "\t\t} );",
         "\t}",
         "\ton_delete = { Call( poeredux_icon_clear ); }",
         "}",
         "Life",
         "{",
         "\ton_death = { Call( poeredux_icon_clear ); }",
-        // A beast's marker is made without asking whether the beast is alive (it may still be emerging); a corpse loses it.
         "\ton_spawned_dead = { Call( poeredux_icon_clear ); }",
         "}",
         "StateMachine",
@@ -413,14 +431,20 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
         "Functions",
         "{",
         "\tpoeredux_icon_move = { IfExists( this.poeredux_icon, () { this.poeredux_icon.SetLocation( this.GetLocation(), 1 ); } ); }",
+        "\tpoeredux_icon_show = {",
+        "\t\tIfExists( this.poeredux_icon, () {",
+        "\t\t\tthis.poeredux_icon.SetLocation( this.GetLocation(), 1 );",
+        "\t\t\tthis.poeredux_icon.ShowMinimapIcon();",
+        "\t\t} );",
+        "\t}",
         .. (farIcon is null ? Array.Empty<string>() : new[]
         {
             "\tpoeredux_icon_far = {",
             "\t\tIfExists( this.poeredux_icon, {}, () {",
-            $"\t\t\tthis.poeredux_icon = SpawnObject( '{markerType}' );",
-            "\t\t\tthis.poeredux_icon.SetLocation( this.GetLocation(), 1 );",
+            $"\t\t\tthis.poeredux_icon = SpawnObject( '{MinimapMarker.Type}' );",
             $"\t\t\tthis.poeredux_icon.SetMinimapIcon( {farIcon} );",
             "\t\t} );",
+            "\t\tCall( poeredux_icon_show );",
             "\t}",
         }),
         "\tpoeredux_icon_clear = {",
@@ -493,7 +517,7 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
     /// </summary>
     /// <remarks>
     /// The rarity check is the game's own: its Orchid Spider pet uses EnemiesNearbyTracker with "RarityMask from CE"
-    /// (1 normal, 2 magic, 4 rare, 8 unique). The trackers are existing types, so no file is added. The task starts
+    /// (1 normal, 2 magic, 4 rare, 8 unique). The task starts
     /// in on_construction_complete with numbers written out.
     /// </remarks>
     /// <param name="icon">The rarity's icon, or null for a rarity that is off: its tracker only hides distant icons.</param>
@@ -517,7 +541,10 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
             "\t\tIfExists( enemy.poeredux_special, {}, () {",
         };
         if (icon is null)
+        {
+            lines.Add("\t\tenemy.poeredux_icon_hidden = 1;");
             lines.Add("\t\tIfExists( enemy.poeredux_icon, () { enemy.poeredux_icon.HideMinimapIcon(); } );");
+        }
         else
             lines.AddRange(
             [
@@ -539,8 +566,10 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
             "\ton_enemy_exited_range = {",
             "\t\tlocal enemy = target;",
             "\t\tIfExists( enemy.poeredux_special, {}, () {",
-            "\t\tIfExists( enemy.poeredux_icon, () {",
         ]);
+        if (icon is null)
+            lines.Add("\t\tenemy.poeredux_icon_hidden = null;");
+        lines.Add("\t\tIfExists( enemy.poeredux_icon, () {");
         if (farIcon is null)
             lines.AddRange(
             [
@@ -549,16 +578,12 @@ public sealed partial class MonsterIcons(PoeGame game) : SwitchPatch
                 "\t\t\tenemy.poeredux_icon = null;",
             ]);
         else
-            lines.AddRange(
-            [
-                "\t\t\tIf( enemy.IsAlive(), () {",
-                icon is null ? "\t\t\t\tenemy.poeredux_icon.ShowMinimapIcon();" : $"\t\t\t\tenemy.poeredux_icon.SetMinimapIcon( {farIcon} );",
-                "\t\t\t}, () {",
-                "\t\t\t\tenemy.poeredux_icon.HideMinimapIcon();",
-                "\t\t\t\tenemy.poeredux_icon.Delete();",
-                "\t\t\t\tenemy.poeredux_icon = null;",
-                "\t\t\t} );",
-            ]);
+        {
+            // Exiting range can coincide with sleep. Death and deletion clear the marker in monster.ot.
+            if (icon is not null)
+                lines.Add($"\t\t\tenemy.poeredux_icon.SetMinimapIcon( {farIcon} );");
+            lines.Add("\t\t\tenemy.poeredux_icon.ShowMinimapIcon();");
+        }
         lines.AddRange(
         [
             "\t\t} );",

@@ -14,6 +14,7 @@ Click a patch to see its settings in the panel on the right; the switch turns it
 | Minimap | Shows the whole minimap from the start. The exploration boundary and the faint tint of unexplored areas share color and opacity settings. Floor and edges have separate controls. |
 | Color Mods | Gives chosen map and waystone mod lines a group color: Dangerous, Annoying, Good, Great or Neutral. Group colors can be changed, and each line can move to another group or stay uncolored. The list is read from the game's own mod data, so it holds every line a map or waystone can roll, plus strongbox, Expedition and altar lines in PoE 1. |
 | Monster Icons | Adds minimap icons to monsters by rarity, to bosses and to chosen objects: Breach chests, and in PoE 1 also Delve chests, Azmeri wisps and Bestiary beasts. Each switch can use any icon from the game's own icon sheet. |
+| Unique Items | Shows the name and a configurable minimap icon for each selected unique drop until pickup. Search by name or filter by selection. Only identifiable variants are listed, with no fixed 11-item limit. |
 | Atlas Fog | Removes the fog that hides the Atlas. PoE 2 only. |
 | Monster Life Bars | Shows a life bar over every monster. |
 | Environment | Turns off fog, screen fog, rain, clouds and other weather layers, each with its own switch. |

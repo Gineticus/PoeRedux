@@ -12,9 +12,28 @@
         ExtendClientAreaToDecorationsHint="True">
 
   <Window.DataTemplates>
+    <!-- One switch row: name, icon picker, toggle. -->
+    <DataTemplate DataType="vm:IIconRow" x:DataType="vm:IIconRow">
+      <Border Classes="iconrow">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" MinWidth="60" SharedSizeGroup="IconColumn" />
+            <ColumnDefinition Width="Auto" SharedSizeGroup="ToggleColumn" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,12,0" />
+          <ContentControl Grid.Column="1" Content="{Binding Icon}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOn}"
+                        AutomationProperties.Name="{Binding Name}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
     <DataTemplate DataType="vm:ColorModsViewModel"><views:ColorModsView /></DataTemplate>
     <DataTemplate DataType="vm:CameraViewModel"><views:CameraView /></DataTemplate>
     <DataTemplate DataType="vm:MinimapViewModel"><views:MinimapView /></DataTemplate>
+    <DataTemplate DataType="vm:IconPickerViewModel"><views:IconPickerView /></DataTemplate>
+    <DataTemplate DataType="vm:UniqueItemsViewModel"><views:UniqueItemsView /></DataTemplate>
     <DataTemplate DataType="vm:MonsterIconsViewModel"><views:MonsterIconsView /></DataTemplate>
     <DataTemplate DataType="vm:SwitchesViewModel"><views:SwitchesView /></DataTemplate>
     <DataTemplate DataType="vm:FoldersViewModel"><views:FoldersView /></DataTemplate>
@@ -24,6 +43,15 @@
   </Window.DataTemplates>
 
   <Window.Styles>
+    <Style Selector="Border.iconrow">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,3,6,3" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.iconrow:pointerover">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
     <!-- A tile's name and summary dim while its patch is off. -->
     <Style Selector="TextBlock.tilename">
       <Setter Property="FontWeight" Value="Medium" />

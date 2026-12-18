@@ -137,9 +137,10 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (var item in Items)
             item.PropertyChanged -= ItemChanged;
         Groups.Clear();
+        var icons = new IconCatalog(game);
         foreach (var group in _patches.GroupBy(PatchGroupViewModel.ColumnOf).OrderBy(g => g.Key))
         {
-            var items = group.OrderBy(PatchGroupViewModel.OrderOf).Select(p => new PatchItemViewModel(p, SettingsViewModel.For(p, () => PathProblem is null ? GamePath.Trim() : null))
+            var items = group.OrderBy(PatchGroupViewModel.OrderOf).Select(p => new PatchItemViewModel(p, SettingsViewModel.For(p, icons))
             {
                 IsSelected = saved.Selected?.Contains(p.Id) ?? false,
             }).ToList();
@@ -162,8 +163,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (oldValue is not null) oldValue.IsCurrent = false;
         if (newValue is not null) newValue.IsCurrent = true;
-        if (newValue?.Settings is MonsterIconsViewModel icons)
-            _ = icons.LoadIconsAsync();
+        LoadCurrentSettings();
     }
 
     private void ItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -201,6 +201,18 @@ public partial class MainWindowViewModel : ObservableObject
         saved.CaptureFrom(_patches, Items.Where(i => i.IsSelected).Select(i => i.Id));
         try { _settings.Save(); }
         catch (IOException) { /* settings are a convenience; never block the user on them */ }
+    }
+
+    partial void OnGamePathChanged(string value)
+    {
+        if (!_switchingGame)
+            LoadCurrentSettings();
+    }
+
+    private void LoadCurrentSettings()
+    {
+        if (Current != null)
+            _ = Current.Settings.LoadAsync(PathProblem is null ? GamePath.Trim() : null);
     }
 
     private bool CanBrowse() => !IsBusy;

@@ -133,7 +133,7 @@
       <ScrollViewer>
         <StackPanel>
           <TextBlock Classes="secondary" Margin="6,8" IsVisible="{Binding HasNoMatches}"
-                     Text="No mod line matches." TextWrapping="Wrap" />
+                     Text="{Binding EmptyMessage}" TextWrapping="Wrap" />
           <ItemsControl ItemsSource="{Binding Categories}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ModCategoryViewModel">

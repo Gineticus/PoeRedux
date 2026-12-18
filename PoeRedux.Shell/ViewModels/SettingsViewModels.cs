@@ -41,12 +41,16 @@ public abstract partial class SettingsViewModel : ObservableObject
     /// <summary>Reads every value back from the patch after it changed outside this view model.</summary>
     public abstract void Reload();
 
-    public static SettingsViewModel For(IPatch patch, Func<string?> gamePath) => patch switch
+    /// <summary>Loads game data when the panel opens or the game file changes.</summary>
+    public virtual Task LoadAsync(string? path) => Task.CompletedTask;
+
+    public static SettingsViewModel For(IPatch patch, IconCatalog catalog) => patch switch
     {
         ColorMods colorMods => new ColorModsViewModel(colorMods),
         Camera camera => new CameraViewModel(camera),
         Minimap minimap => new MinimapViewModel(minimap),
-        MonsterIcons icons => new MonsterIconsViewModel(icons, gamePath),
+        MonsterIcons icons => new MonsterIconsViewModel(icons, catalog),
+        UniqueItems items => new UniqueItemsViewModel(items, catalog),
         SwitchPatch switches => new SwitchesViewModel(switches),
         FolderSweepPatch folders => new FoldersViewModel(folders),
         _ => new InfoViewModel(patch),
@@ -179,7 +183,7 @@ public sealed partial class MinimapViewModel : SettingsViewModel
 }
 
 /// <param name="changed">Called after the switch was turned on or off.</param>
-public sealed partial class SwitchItemViewModel(PatchSwitch patchSwitch, SwitchPatch patch, Action changed) : ObservableObject
+public sealed partial class SwitchItemViewModel(PatchSwitch patchSwitch, SwitchPatch patch, Action changed) : ObservableObject, IIconRow
 {
     public string Name => patchSwitch.Name;
     public string Id => patchSwitch.Id;
@@ -199,7 +203,7 @@ public sealed partial class SwitchItemViewModel(PatchSwitch patchSwitch, SwitchP
     }
 
     /// <summary>The icon this switch shows, for Monster Icons; null for switches without one.</summary>
-    public IconChoiceViewModel? Icon { get; init; }
+    public IconPickerViewModel? Icon { get; init; }
 
     public void Refresh()
     {

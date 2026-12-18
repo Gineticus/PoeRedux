@@ -1,6 +1,5 @@
 using PoeRedux.Models;
 using PoeRedux.Services;
-using System.Runtime.CompilerServices;
 
 namespace PoeRedux.Data;
 
@@ -22,32 +21,16 @@ public static class MinimapIconPictures
     /// </summary>
     /// <exception cref="InvalidDataException">The game has no MinimapIcons table, or it cannot be read.</exception>
     public static (List<MinimapIconPicture> Icons, string? SheetProblem) Read(string indexPath, PoeGame game)
-    {
-        try
-        {
-            return ReadCore(indexPath, game);
-        }
-        finally
-        {
-            // ReadFiles opens a separate, read-only index. Drop it and the decoded sheet together.
-            GameIndex.ReleaseMemory();
-        }
-    }
+        => GameIndex.ReadOnly(indexPath, index => Read(index, game));
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (List<MinimapIconPicture>, string?) ReadCore(string indexPath, PoeGame game)
+    private static (List<MinimapIconPicture>, string?) Read(LibBundle3.Index index, PoeGame game)
     {
-        var table = TablePath(game);
-        var files = GameIndex.ReadFiles(indexPath, [table, MinimapIconSheet.GamePath]);
-        if (files[table] is not { } tableBytes)
-            throw new InvalidDataException($"The game has no {table}.");
-
-        var dat = new Dat64(tableBytes);
+        var dat = new Dat64(index.ReadRequired(TablePath(game)));
         MinimapIconSheet? sheet = null;
         string? problem = null;
         try
         {
-            sheet = files[MinimapIconSheet.GamePath] is { } dds ? MinimapIconSheet.Decode(dds) : null;
+            sheet = index.TryGetFile(MinimapIconSheet.GamePath, out var dds) ? MinimapIconSheet.Decode(dds.Read().ToArray()) : null;
             if (sheet is null)
                 problem = $"The game has no {MinimapIconSheet.GamePath}.";
         }

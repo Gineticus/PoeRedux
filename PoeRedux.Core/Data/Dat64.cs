@@ -81,21 +81,12 @@ public sealed class Dat64
         return _bytes.AsSpan(start, count * elementSize);
     }
 
-    public List<int> Int32Array(int row, int column)
+    public bool HasPositiveInt32(int row, int column)
     {
-        var span = Array(row, column, 4, out var count);
-        var list = new List<int>(count);
-        for (var i = 0; i < count; i++)
-            list.Add(BinaryPrimitives.ReadInt32LittleEndian(span[(i * 4)..]));
-        return list;
-    }
-
-    public List<int> ForeignRowArray(int row, int column)
-    {
-        var span = Array(row, column, 16, out var count);
-        var list = new List<int>(count);
-        for (var i = 0; i < count; i++)
-            list.Add(checked((int)BinaryPrimitives.ReadUInt64LittleEndian(span[(i * 16)..])));
-        return list;
+        var span = Array(row, column, sizeof(int), out _);
+        for (var i = 0; i < span.Length; i += sizeof(int))
+            if (BinaryPrimitives.ReadInt32LittleEndian(span[i..]) > 0)
+                return true;
+        return false;
     }
 }

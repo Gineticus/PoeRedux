@@ -96,34 +96,41 @@ public static class PatchRunner
     {
         progress?.Report(new(PatchStage.Preparing, 0, 0));
 
-        var plan = new PatchPlan();
-        // Restoring alone needs no tree: files are found by path hash, and the index may be opened without paths.
-        var root = patches.Count > 0 ? index.BuildTree(true) : null;
-        for (var i = 0; i < patches.Count; i++)
-        {
-            plan.Patch = i;
-            patches[i].Collect(root!, plan);
-        }
-        // Set while the files are patched, for each patch that changed one; transforms work on the originals, so a
-        // patch that changes nothing found nothing to change.
-        var changed = new bool[patches.Count];
-
         var store = BackupStore.Open(game);
         try
         {
+            var plan = new PatchPlan
+            {
+                ReadOriginal = file =>
+                {
+                    var bytes = file.Read().ToArray();
+                    return store.Find(file.Path) is { } entry && entry.Wrote(BackupStore.Hash(bytes))
+                        ? store.ReadOriginal(file.Path) : bytes;
+                }
+            };
+            // Restoring alone needs no tree: files are found by path hash, and the index may be opened without paths.
+            var root = patches.Count > 0 ? index.BuildTree(true) : null;
+            for (var i = 0; i < patches.Count; i++)
+            {
+                plan.Patch = i;
+                patches[i].Collect(root!, plan);
+            }
+            // Set while the files are patched, for each patch that changed one; transforms work on the originals, so a
+            // patch that changes nothing found nothing to change.
+            var changed = new bool[patches.Count];
+
             var work = plan.Files.Select(f => new Work(f.Record.Path, f.Record, f)).ToList();
             var planned = work.Select(w => w.Path).ToHashSet(StringComparer.Ordinal);
             foreach (var (path, entry) in store.Entries)
             {
-                if (entry.IsPatched && !planned.Contains(path) && index.TryGetFile(path, out var record))
+                if (!entry.Created && entry.IsPatched && !planned.Contains(path) && index.TryGetFile(path, out var record))
                     work.Add(new Work(path, record, null));
             }
 
             ReadAndDecide(work, store, changed, progress);
 
             var toWrite = work.Where(w => w.Outcome is Outcome.Write or Outcome.Restore).ToList();
-            if (index is PatchIndex patchIndex && toWrite.Count > 0)
-                patchIndex.PrepareWrites(toWrite.Select(w => w.Record));
+            var objects = PrepareObjects(index, store, plan, changed, toWrite);
             using var session = store.BeginSession();
             for (var i = 0; i < toWrite.Count; i++)
             {
@@ -147,10 +154,12 @@ public static class PatchRunner
                 Record(store, item, session.ArchiveName);
             store.Save();
 
-            if (toWrite.Count > 0)
+            if (toWrite.Count > 0 || objects.Writes > 0)
             {
                 progress?.Report(new(PatchStage.Saving, 0, 0));
                 index.Save();
+                foreach (var path in objects.Removed)
+                    store.Forget(path);
                 // Until Save succeeds, a retry still needs to recognize the previous patched bytes.
                 foreach (var item in toWrite)
                     if (item.Outcome == Outcome.Restore)
@@ -160,9 +169,9 @@ public static class PatchRunner
             }
 
             return new PatchResult(
-                FilesChecked: work.Count,
-                FilesWritten: toWrite.Count,
-                FilesRestored: work.Count(w => w.Outcome == Outcome.Restore),
+                FilesChecked: work.Count + objects.Checked,
+                FilesWritten: toWrite.Count + objects.Writes,
+                FilesRestored: work.Count(w => w.Outcome == Outcome.Restore) + objects.Removed.Count,
                 FilesBackedUp: work.Count(w => w.NewOriginal is not null),
                 FilesReplacedByGame: work.Count(w => w.Stale),
                 PatchesThatFoundNothing: patches.Where((_, i) => !changed[i]).ToList());
@@ -171,6 +180,72 @@ public static class PatchRunner
         {
             store.CloseArchives();
         }
+    }
+
+    private static (int Checked, int Writes, List<string> Removed) PrepareObjects(
+        LibBundle3.Index index, BackupStore store, PatchPlan plan, bool[] changed, List<Work> writes)
+    {
+        var paths = plan.Objects.Keys.Union(store.Entries.Where(p => p.Value.Created).Select(p => p.Key)).ToArray();
+        if (index is not PatchIndex target)
+        {
+            if (paths.Length != 0)
+                throw new InvalidOperationException("Creating Redux objects requires PatchIndex.");
+            return (0, 0, []);
+        }
+
+        var detach = new List<FileRecord>();
+        var removed = new List<string>();
+        var added = new List<(string Path, byte[] Content)>();
+        foreach (var path in paths)
+        {
+            if (!PatchPlan.IsObjectPath(path))
+                throw new InvalidDataException("Invalid Redux object path: " + path);
+            var entry = store.Find(path);
+            var wanted = plan.Objects.TryGetValue(path, out var obj);
+            var hash = wanted ? BackupStore.Hash(obj.Content) : null;
+            if (wanted)
+                foreach (var owner in obj.Owners)
+                    changed[owner] = true;
+            if (index.TryGetFile(path, out var record))
+            {
+                var current = entry is { Created: true } && PatchIndex.IsReduxFile(record)
+                    ? BackupStore.Hash(record.Read().Span) : null;
+                if (current == null || !entry!.Wrote(current))
+                {
+                    if (wanted)
+                        throw new InvalidDataException("Redux object path already in use: " + path);
+                    store.Forget(path);
+                    continue;
+                }
+                if (wanted && current == hash)
+                {
+                    store.RecordWrite(path, entry, current);
+                    continue;
+                }
+                detach.Add(record);
+                if (!wanted)
+                {
+                    removed.Add(path);
+                    continue;
+                }
+            }
+            else if (!wanted)
+            {
+                store.Forget(path);
+                continue;
+            }
+            added.Add((path, obj.Content));
+            store.RecordWrite(path, entry is { Created: true } ? entry :
+                new BackupEntry { Archive = "", Created = true }, hash!);
+        }
+
+        foreach (var record in detach)
+            target.RemoveObject(record);
+        if (writes.Count != 0 || detach.Count != 0 || added.Count != 0)
+            target.PrepareWrites(writes.Select(w => w.Record).Concat(detach));
+        foreach (var obj in added)
+            target.WriteObject(obj.Path, obj.Content);
+        return (paths.Length, added.Count + removed.Count, removed);
     }
 
     // Updates the backup list for one file after the writes.

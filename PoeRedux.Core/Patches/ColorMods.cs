@@ -22,7 +22,6 @@ public class ColorMods : IPatch, IPatchSettings
     {
         Game = game;
         _directory = game == PoeGame.PoE2 ? "data/statdescriptions" : "metadata/statdescriptions";
-        Lines = ModLineCatalog.For(game);
         _defaults = ModColorDefaults.For(game).ToDictionary(d => d.Key, StringComparer.Ordinal);
         ResetSettings();
     }
@@ -33,13 +32,14 @@ public class ColorMods : IPatch, IPatchSettings
 
     public PoeGame Game { get; }
 
-    /// <summary>The mod lines this game has, read from its files when PoE Redux was built.</summary>
-    public IReadOnlyList<ModLine> Lines { get; }
+    public IReadOnlyList<ModLine> ReadCatalog(string path) => ModLineCatalog.Read(path, Game);
 
     public List<ModColorGroup> Groups { get; } = ModColorGroup.CreateDefaults();
 
-    /// <summary>Choice for every line in <see cref="Lines"/>, by key.</summary>
+    /// <summary>Defaults and saved overrides, available even when Apply runs before the editor opens.</summary>
     public Dictionary<string, ModLineChoice> Choices { get; } = new(StringComparer.Ordinal);
+
+    public ModLineChoice ChoiceFor(string key) => Choices.TryGetValue(key, out var choice) ? choice : DefaultChoice(key);
 
     public ModLineChoice DefaultChoice(string key) =>
         _defaults.TryGetValue(key, out var d) ? new ModLineChoice(true, d.Group) : new ModLineChoice(false, ModColorDefaults.Neutral);
@@ -171,9 +171,9 @@ public class ColorMods : IPatch, IPatchSettings
             var groupIds = Groups.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var (key, node) in lines)
             {
-                // A line the game no longer has is dropped with its saved choice.
-                if (!Choices.TryGetValue(key, out var current) || node is not JsonObject entry)
+                if (node is not JsonObject entry)
                     continue;
+                var current = DefaultChoice(key);
                 var enabled = entry["on"] is JsonValue on && on.TryGetValue<bool>(out var b) ? b : current.Enabled;
                 var group = entry["group"] is JsonValue g && g.TryGetValue<string>(out var id) && groupIds.Contains(id) ? id : current.Group;
                 Choices[key] = new ModLineChoice(enabled, group);
@@ -186,7 +186,7 @@ public class ColorMods : IPatch, IPatchSettings
         foreach (var group in Groups)
             group.Color = group.DefaultColor;
         Choices.Clear();
-        foreach (var line in Lines)
-            Choices[line.Key] = DefaultChoice(line.Key);
+        foreach (var key in _defaults.Keys)
+            Choices[key] = DefaultChoice(key);
     }
 }

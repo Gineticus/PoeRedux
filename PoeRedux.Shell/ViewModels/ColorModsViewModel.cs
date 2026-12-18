@@ -58,7 +58,7 @@ public sealed partial class ModLineViewModel : ObservableObject
     public string Text => Line.Text;
     public string Category => Line.Category;
 
-    private ModLineChoice Choice => _owner.Patch.Choices[Line.Key];
+    private ModLineChoice Choice => _owner.Patch.ChoiceFor(Line.Key);
 
     public bool IsOn
     {
@@ -119,20 +119,20 @@ public enum LineFilter
 
 public sealed partial class ColorModsViewModel : SettingsViewModel
 {
-    private readonly List<ModLineViewModel>? _lines;
+    private (string Path, DateTime Modified)? _source;
+    private int _version;
 
     public ColorModsViewModel(ColorMods patch) : base(patch)
     {
         Patch = patch;
         Groups = patch.Groups.Select(g => new ModGroupViewModel(g, GroupChanged)).ToList();
-        Lines = _lines = patch.Lines.Select(l => new ModLineViewModel(l, this)).ToList();
         ItemName = patch.Game == PoeGame.PoE2 ? "Waystone (Tier 15)" : "Cemetery Map";
         TierLine = patch.Game == PoeGame.PoE2 ? "Waystone Tier: 15" : "Map Tier: 16";
         Rebuild();
     }
 
     public new ColorMods Patch { get; }
-    public IReadOnlyList<ModLineViewModel> Lines { get; }
+    public IReadOnlyList<ModLineViewModel> Lines { get; private set; } = [];
     public IReadOnlyList<ModGroupViewModel> Groups { get; }
     public ObservableCollection<ModCategoryViewModel> Categories { get; } = [];
     public ObservableCollection<ModLineViewModel> PreviewLines { get; } = [];
@@ -145,7 +145,7 @@ public sealed partial class ColorModsViewModel : SettingsViewModel
 
     public string TierLine { get; }
 
-    public int ColoredLines => Lines.Count(l => l.IsOn);
+    public int ColoredLines => Lines.Count == 0 ? Patch.Choices.Values.Count(c => c.Enabled) : Lines.Count(l => l.IsOn);
     public override string Summary => $"{ColoredLines} lines";
 
     public IReadOnlyList<LineFilter> Filters { get; } = Enum.GetValues<LineFilter>();
@@ -162,6 +162,48 @@ public sealed partial class ColorModsViewModel : SettingsViewModel
     [ObservableProperty]
     public partial bool HasNoMatches { get; set; }
 
+    [ObservableProperty]
+    public partial string EmptyMessage { get; set; } = "Choose the game file to load mods.";
+
+    public override async Task LoadAsync(string? path)
+    {
+        var source = path is null ? ((string, DateTime)?)null : (path, File.GetLastWriteTimeUtc(path));
+        if (source == _source)
+            return;
+
+        int version = ++_version;
+        _source = source;
+        EmptyMessage = path is null ? "Choose the game file to load mods." : "Reading mod lines…";
+        SetLines([]);
+        if (path is null)
+            return;
+        try
+        {
+            var catalog = await Task.Run(() => Patch.ReadCatalog(path));
+            if (version != _version)
+                return;
+            EmptyMessage = "No mod line matches.";
+            SetLines(catalog.Select(l => new ModLineViewModel(l, this)).ToArray());
+        }
+        catch (Exception e)
+        {
+            if (version != _version)
+                return;
+            _source = null;
+            EmptyMessage = "Cannot read mod lines: " + e.Message;
+        }
+    }
+
+    private void SetLines(IReadOnlyList<ModLineViewModel> lines)
+    {
+        Lines = lines;
+        SelectedLine = null;
+        OnPropertyChanged(nameof(Lines));
+        OnPropertyChanged(nameof(ColoredLines));
+        Rebuild();
+        NotifyChanged();
+    }
+
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void SelectLine(ModLineViewModel line) => SelectedLine = line;
 
@@ -172,9 +214,9 @@ public sealed partial class ColorModsViewModel : SettingsViewModel
     private void GroupChanged()
     {
         // Groups set their color while this view model is still being built.
-        if (_lines is null)
+        if (Groups is null)
             return;
-        foreach (var line in _lines)
+        foreach (var line in Lines)
             line.Refresh();
         RebuildPreview();
         NotifyChanged();

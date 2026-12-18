@@ -1,6 +1,4 @@
 <Solution>
   <Project Path="PoeRedux.Core/PoeRedux.Core.csproj" />
   <Project Path="PoeRedux.Shell/PoeRedux.Shell.csproj" />
-  <Project Path="PoeRedux.Tests/PoeRedux.Tests.csproj" />
-  <Project Path="PoeRedux.Tools/ModCatalogGen/ModCatalogGen.csproj" />
 </Solution>

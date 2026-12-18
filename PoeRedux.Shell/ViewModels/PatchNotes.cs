@@ -12,6 +12,7 @@ public static class PatchNotes
         "monster-hp" => "Gives every monster 1 base life and energy shield in monster.ot, so a life bar shows over each.",
         "camera" => "Sets the starting zoom in character.ot and removes the game's own camera moves.",
         "minimap" => "Edits the two minimap shaders so the whole map shows from the start.",
+        "unique-items" => "Adds minimap icons and names to selected unique drops.",
         "monster-icons" => "Adds minimap icons to bosses, monsters by rarity and chosen objects.",
         "atlas-fog" => "Empties the Atlas fog of war shader graph, worldmap_fogofwar.fxgraph.",
         "environment" => "Switches off weather layers in every area's .env file.",

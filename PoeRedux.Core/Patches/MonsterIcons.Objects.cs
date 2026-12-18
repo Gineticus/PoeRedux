@@ -131,10 +131,11 @@ public sealed partial class MonsterIcons
     /// Plans the objects that are on. <paramref name="iconOf"/> gives the icon to show, or null when the game has
     /// neither the picked icon nor the default.
     /// </summary>
-    /// <returns>True when a beast is on, which needs the monster script for its marker.</returns>
-    private bool CollectObjects(DirectoryNode root, PatchPlan plan, ISet<string> on, string markerType,
+    /// <returns>Whether any markers are needed and whether beasts need the monster script.</returns>
+    private (bool Objects, bool Beasts) CollectObjects(DirectoryNode root, PatchPlan plan, ISet<string> on,
         Func<string, string?> iconOf)
     {
+        var objects = false;
         var beasts = false;
         // Base types whose own objects get icons by their animated object, with the looks and icon of each item.
         var baseLooks = new Dictionary<string, List<(string[] Looks, string Icon)>>(StringComparer.Ordinal);
@@ -148,6 +149,7 @@ public sealed partial class MonsterIcons
                 _notes.Add($"{item.Id}: none of its files, nothing changed");
                 continue;
             }
+            objects = true;
             var ends = item.Ends ?? [];
             var endsElsewhere = item.EndFiles is not null;
             if (item.BaseLooks is not null)
@@ -166,7 +168,7 @@ public sealed partial class MonsterIcons
                 {
                     case ObjectKind.Beast:
                         beasts = true;
-                        var beast = BeastScript(markerType, icon);
+                        var beast = BeastScript(icon);
                         plan.Add(file, Utf16.Edit(text => AddClientBlock(text, beast)));
                         break;
                     default:
@@ -175,7 +177,7 @@ public sealed partial class MonsterIcons
                             if (text.Contains(ScriptMarker, StringComparison.Ordinal))
                                 return null;
                             var (withEnds, left) = endsElsewhere ? (text, new List<string>()) : AddToHandlers(text, ends, ObjectEndBody);
-                            return AddClientBlock(withEnds, ObjectScript(markerType, icon, item.OpenState, left));
+                            return AddClientBlock(withEnds, ObjectScript(icon, item.OpenState, left));
                         }));
                         break;
                 }
@@ -185,17 +187,17 @@ public sealed partial class MonsterIcons
         {
             if (GameTree.FindFile(root, path) is not { } file)
                 continue;
-            var script = BaseLooksScript(markerType, looks);
+            var script = BaseLooksScript(looks);
             plan.Add(file, Utf16.Edit(text => AddClientBlock(text, script)));
         }
-        return beasts;
+        return (objects, beasts);
     }
 
     /// <summary>
     /// A base type's own objects: the one whose animated object is among an item's looks gets that item's marker, made
     /// when the client makes it; its end events and on_delete delete the marker, as for every static object.
     /// </summary>
-    internal static string BaseLooksScript(string markerType, IReadOnlyList<(string[] Looks, string Icon)> looks)
+    internal static string BaseLooksScript(IReadOnlyList<(string[] Looks, string Icon)> looks)
     {
         var lines = new List<string> { ScriptMarker, "BaseEvents", "{", "\ton_construction_complete = {" };
         for (var i = 0; i < looks.Count; i++)
@@ -207,7 +209,7 @@ public sealed partial class MonsterIcons
             [
                 $"\tpoeredux_look_show_{i} = {{",
                 "\t\tIfExists( this.poeredux_object_done, {}, () { IfExists( this.poeredux_object_icon, {}, () {",
-                $"\t\t\tthis.poeredux_object_icon = SpawnObject( '{markerType}' );",
+                $"\t\t\tthis.poeredux_object_icon = SpawnObject( '{MinimapMarker.Type}' );",
                 "\t\t\tthis.poeredux_object_icon.SetLocation( this.GetLocation(), 1 );",
                 $"\t\t\tthis.poeredux_object_icon.SetMinimapIcon( {looks[i].Icon} );",
                 "\t\t\tthis.poeredux_object_icon.ShowMinimapIcon();",
@@ -267,7 +269,7 @@ public sealed partial class MonsterIcons
     /// A static object's marker: made when the client makes the object (unless <paramref name="openState"/> says it
     /// is used up) and deleted after any of <paramref name="ends"/> or when the object goes away.
     /// </summary>
-    internal static string ObjectScript(string markerType, string icon, string? openState, IReadOnlyList<string> ends) => Script(
+    internal static string ObjectScript(string icon, string? openState, IReadOnlyList<string> ends) => Script(
     [
         ScriptMarker,
         "BaseEvents",
@@ -282,7 +284,7 @@ public sealed partial class MonsterIcons
         "{",
         "\tpoeredux_object_show = {",
         "\t\tIfExists( this.poeredux_object_done, {}, () { IfExists( this.poeredux_object_icon, {}, () {",
-        $"\t\t\tthis.poeredux_object_icon = SpawnObject( '{markerType}' );",
+        $"\t\t\tthis.poeredux_object_icon = SpawnObject( '{MinimapMarker.Type}' );",
         "\t\t\tthis.poeredux_object_icon.SetLocation( this.GetLocation(), 1 );",
         $"\t\t\tthis.poeredux_object_icon.SetMinimapIcon( {icon} );",
         "\t\t\tthis.poeredux_object_icon.ShowMinimapIcon();",
@@ -302,13 +304,13 @@ public sealed partial class MonsterIcons
     /// a first version that asked (IfAlive) showed no icon in game (4 Dec 2026). The marker is made again when the
     /// beast wakes; monster.ot deletes it on death and for a beast that appears as a corpse.
     /// </remarks>
-    internal static string BeastScript(string markerType, string icon)
+    internal static string BeastScript(string icon)
     {
         string[] show =
         [
             "\t\tthis.poeredux_special = 1;",
             "\t\tIfExists( this.poeredux_icon, () {}, () {",
-            $"\t\t\tthis.poeredux_icon = SpawnObject( '{markerType}' );",
+            $"\t\t\tthis.poeredux_icon = SpawnObject( '{MinimapMarker.Type}' );",
             "\t\t} );",
             "\t\tthis.poeredux_icon.SetLocation( this.GetLocation(), 1 );",
             $"\t\tthis.poeredux_icon.SetMinimapIcon( {icon} );",

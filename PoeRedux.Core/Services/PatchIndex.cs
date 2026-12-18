@@ -12,6 +12,7 @@ internal sealed class PatchIndex : LibBundle3.Index
     private readonly Queue<BundleRecord> _reusable = new();
     private readonly List<string> _staged = [];
     private readonly List<string> _retired = [];
+    private int _nextBundle;
 
     public PatchIndex(string path) : base(path, false)
     {
@@ -29,6 +30,7 @@ internal sealed class PatchIndex : LibBundle3.Index
 
     private void SelectWritableBundles()
     {
+        _nextBundle = 0;
         // LibBundle3 normally registers only LibGGPK3/* as writable when reopening.
         // Never append to the game's bundles or another tool's custom bundles.
         var writable = CustomBundles(this);
@@ -44,7 +46,8 @@ internal sealed class PatchIndex : LibBundle3.Index
     {
         var replacing = changes.ToHashSet();
         var writable = CustomBundles(this);
-        var touched = replacing.Select(f => f.BundleRecord).Where(writable.Contains).ToHashSet();
+        var touched = replacing.Select(f => f.BundleRecord).ToHashSet();
+        touched.IntersectWith(writable);
         // Empty slots between live bundles cannot be removed without renumbering unrelated records.
         foreach (var old in _Bundles)
             if (touched.Contains(old) || (old.Files.Count == 0 && IsOurs(old.Path) && _exists(old.Path)))
@@ -69,7 +72,9 @@ internal sealed class PatchIndex : LibBundle3.Index
     {
         // A smaller result can leave empty slots. Only trim the tail: other records have fixed indices.
         var count = _Bundles.Length;
-        while (count > 0 && _reusable.Contains(_Bundles[count - 1]))
+        // Slots are queued in index order and reused from the front.
+        var unused = _reusable.ToArray();
+        for (var i = unused.Length - 1; i >= 0 && unused[i].BundleIndex == count - 1; i--)
             _retired.Add(_Bundles[--count].Path);
         Array.Resize(ref _Bundles, count);
         _reusable.Clear();
@@ -99,9 +104,9 @@ internal sealed class PatchIndex : LibBundle3.Index
 
     protected override Bundle CreateBundle(string path)
     {
-        for (var n = 0; ; n++)
+        while (true)
         {
-            var name = Prefix + n;
+            var name = Prefix + _nextBundle++;
             var file = name + Suffix;
             if (_exists(file) || Array.Exists(_Bundles, b => b.Path == file))
                 continue;
@@ -122,6 +127,30 @@ internal sealed class PatchIndex : LibBundle3.Index
     }
 
     private sealed class Replacement(string name, PatchIndex index, int slot) : BundleRecord(name, 0, index, slot);
+    private sealed class AddedFile : FileRecord
+    {
+        public AddedFile(ulong hash, BundleRecord initial, string path) : base(hash, initial, 0, 0) => Path = path;
+    }
+
+    // The client looks up resources by path hash. Keep the game's compressed directory list intact.
+    internal void WriteObject(string path, byte[] content)
+    {
+        var hash = NameHash(path);
+        var file = new AddedFile(hash, new Replacement("PoeRedux", this, -1), path);
+        _Files.Add(hash, file);
+        file.Write(content);
+    }
+
+    internal static bool IsReduxFile(FileRecord record) => IsOurs(record.BundleRecord.Path);
+
+    internal void RemoveObject(FileRecord record)
+    {
+        if (!IsReduxFile(record) || !_Files.Remove(record.PathHash) || !BundleFiles(record.BundleRecord).Remove(record))
+            throw new InvalidDataException("Cannot detach Redux object from its bundle.");
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_Files")]
+    private static extern ref List<FileRecord> BundleFiles(BundleRecord bundle);
     private sealed class WritableBundle(Stream stream, BundleRecord record) : Bundle(stream, record);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "CustomBundles")]
