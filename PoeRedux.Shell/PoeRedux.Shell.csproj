@@ -20,6 +20,8 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishReadyToRun>false</PublishReadyToRun>
+    <!-- Parsing the game index and building its tree allocates millions of objects. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>full</TrimMode>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
