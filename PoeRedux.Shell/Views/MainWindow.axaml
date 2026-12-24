@@ -149,8 +149,18 @@
                       <RadioButton Classes="tile" GroupName="patches" IsChecked="{Binding IsCurrent}"
                                    AutomationProperties.Name="{Binding Name}">
                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,*">
-                          <TextBlock Grid.Row="0" Grid.Column="0" Classes="tilename" Classes.off="{Binding !IsSelected}"
-                                     Text="{Binding Name}" VerticalAlignment="Center" />
+                          <DockPanel>
+                            <TextBlock Classes="tilename" Classes.off="{Binding !IsSelected}"
+                                       Text="{Binding Name}" VerticalAlignment="Center" />
+                            <Border IsVisible="{Binding Id, Converter={x:Static vm:EqualsConverter.Instance}, ConverterParameter=black-screen}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" CornerRadius="4" Padding="3,0">
+                              <Border.Background>
+                                <SolidColorBrush Color="{StaticResource WarningColor}" Opacity="0.12" />
+                              </Border.Background>
+                              <TextBlock Text="Experimental" FontSize="11" FontWeight="SemiBold"
+                                         TextTrimming="CharacterEllipsis" Foreground="{StaticResource WarningBrush}" />
+                            </Border>
+                          </DockPanel>
                           <ToggleSwitch Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" IsChecked="{Binding IsSelected}"
                                         VerticalAlignment="Top" Margin="8,0,0,0"
                                         AutomationProperties.Name="{Binding Name, StringFormat='Use {0}'}" />

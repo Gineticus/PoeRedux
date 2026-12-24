@@ -7,7 +7,7 @@ public class BlackScreen : IPatch
 {
     public string Id => "black-screen";
     public string Name => "Black Screen";
-    public string Description => "Black game screen, experimental";
+    public string Description => "Black game screen";
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
