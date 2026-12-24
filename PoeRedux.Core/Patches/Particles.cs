@@ -4,7 +4,7 @@ using PoeRedux.Models;
 
 namespace PoeRedux.Patches;
 
-/// <summary>Empties the particle emitters (.pet) and trails (.trl) of the whole game, shop effects aside.</summary>
+/// <summary>Empties particle emitters (.pet) and trails (.trl).</summary>
 public class Particles(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
 {
     // What the game's own empty particle files hold.
@@ -15,7 +15,6 @@ public class Particles(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
     public override string Description => "No particle effects";
     public override string Root => "metadata";
     public override IReadOnlyList<string> Extensions { get; } = [".pet", ".trl"];
-    public override IReadOnlyList<string> Excluded { get; } = [Mtx.Folder];
 
     private static readonly string[] Poe2Kept =
     [
@@ -29,6 +28,7 @@ public class Particles(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
     // League mechanics, bosses and what the player clicks on: the particles show what to do or what to avoid.
     public override IReadOnlyList<string> DefaultKept { get; } =
     [
+        Mtx.Folder,
         .. game == PoeGame.PoE2 ? Effects.SharedPoe2Kept : [],
         .. game == PoeGame.PoE2 ? Poe2Kept : [],
         // Items, map devices, NPCs, portals and waypoints

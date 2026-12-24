@@ -5,7 +5,7 @@ using PoeRedux.Models;
 namespace PoeRedux.Patches;
 
 /// <summary>
-/// Empties the effect packs (.epk) of the whole game, shop effects aside: the glows, overlays and particles that
+/// Empties effect packs (.epk) containing the glows, overlays and particles that
 /// scripts put on a model with AddEffectPack, such as buffs, auras, ailments and monster mods. In objects (.ao) it
 /// empties the blocks that draw effects (see <see cref="EffectBlocks"/>).
 /// </summary>
@@ -30,7 +30,6 @@ public class Effects(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
     public override string Description => "No skill, buff and monster effects";
     public override string Root => "metadata";
     public override IReadOnlyList<string> Extensions { get; } = [".epk", ".ao"];
-    public override IReadOnlyList<string> Excluded { get; } = [Mtx.Folder];
 
     // PoE 2 often keeps an emitter and the object that triggers it in the same folder.
     internal static readonly IReadOnlyList<string> SharedPoe2Kept =
@@ -84,6 +83,7 @@ public class Effects(PoeGame game = PoeGame.PoE1) : FolderSweepPatch
     // League mechanics, bosses and what the player clicks on: the effect is the warning or the way.
     public override IReadOnlyList<string> DefaultKept { get; } =
     [
+        Mtx.Folder,
         .. game == PoeGame.PoE2 ? SharedPoe2Kept : [],
         .. game == PoeGame.PoE2 ? Poe2Kept : [],
         // Items, map devices, NPCs, the terrain and quest objects

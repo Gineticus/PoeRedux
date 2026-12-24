@@ -5,8 +5,7 @@ using System.Text.Json.Nodes;
 namespace PoeRedux.Patches;
 
 /// <summary>
-/// A patch that changes every file of some types under one folder, except in the folders it keeps and in the folders
-/// another patch sweeps (<see cref="Excluded"/>).
+/// A patch that changes files of selected types under one folder, except for paths in <see cref="Kept"/>.
 /// A kept entry is a path prefix: "a/boss" keeps a/boss/x.pet and also a/boss_room/x.pet. Before this was
 /// configurable, that wider match kept a few more dangerous effects visible (maven_orb under maven, evil_red
 /// under evil), so it stays.
@@ -21,9 +20,6 @@ public abstract class FolderSweepPatch : IPatch, IPatchSettings
     public abstract string Root { get; }
 
     public abstract IReadOnlyList<string> Extensions { get; }
-
-    /// <summary>Folders under <see cref="Root"/> that another patch sweeps: never changed by this one.</summary>
-    public virtual IReadOnlyList<string> Excluded => [];
 
     /// <summary>Kept folders out of the box: where the effect is the warning, such as boss attacks and dangerous ground.</summary>
     public abstract IReadOnlyList<string> DefaultKept { get; }
@@ -40,24 +36,48 @@ public abstract class FolderSweepPatch : IPatch, IPatchSettings
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
         if (GameTree.FindDirectory(root, Root) is { } dir)
-            Sweep(dir, Root, plan);
+            Sweep(dir, Root, [.. Kept], plan);
     }
 
-    // Walks a folder; a kept or excluded folder is skipped whole, without looking at its files.
-    private void Sweep(DirectoryNode dir, string path, PatchPlan plan)
+    // Only pass down prefixes that can still match. Most branches need no paths at all.
+    private void Sweep(DirectoryNode dir, string path, string[] skip, PatchPlan plan)
     {
         foreach (var node in dir.Children)
         {
-            var nodePath = path + "/" + node.Name;
-            if (Kept.Any(k => nodePath.StartsWith(k, StringComparison.Ordinal))
-                || Excluded.Any(e => nodePath.StartsWith(e, StringComparison.Ordinal)))
+            var file = node as FileNode;
+            if (file is not null && !HasExtension(file.Name))
                 continue;
-            if (node is DirectoryNode child)
-                Sweep(child, nodePath, plan);
-            else if (node is FileNode file && Extensions.Any(ext => file.Name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+
+            var nodePath = skip.Length == 0 ? "" : path + "/" + node.Name;
+            if (skip.Length > 0 && IsSkipped(nodePath, skip))
+                continue;
+
+            if (file is not null)
                 plan.Add(file, TransformFor(file));
+            else if (node is DirectoryNode child)
+                Sweep(child, nodePath, skip.Length == 0 ? skip : Below(nodePath + "/", skip), plan);
         }
     }
+
+    private bool HasExtension(string name)
+    {
+        var extensions = Extensions;
+        for (var i = 0; i < extensions.Count; i++)
+            if (name.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    private static bool IsSkipped(string path, string[] skip)
+    {
+        foreach (var prefix in skip)
+            if (path.StartsWith(prefix, StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    private static string[] Below(string folder, string[] skip) =>
+        Array.FindAll(skip, prefix => prefix.StartsWith(folder, StringComparison.Ordinal));
 
     public JsonObject? SaveSettings()
     {

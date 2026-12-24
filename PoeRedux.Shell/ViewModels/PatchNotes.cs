@@ -19,7 +19,7 @@ public static class PatchNotes
         "light" => "Switches off light layers in every area's .env file.",
         "shadow" => "Sets shadows_enabled to false in every area's .env file.",
         "post-process" => "Switches off filters in the screen shader postprocessuber.hlsl.",
-        "particles" => "Removes particles and trails (.pet, .trl). Shop effects have a separate patch.",
+        "particles" => "Removes particles and trails (.pet, .trl). Shop effects are kept by default.",
         "effects" => "Removes skill, buff and monster visuals (.epk, .ao). Their sounds stay on.",
         "mtx" => "Empties shop effects under metadata/effects/microtransactions except the kept folders.",
         "corpse" => "Stops drawing a monster a second after it dies; a revived monster shows again.",
