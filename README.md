@@ -23,7 +23,7 @@ Click a patch to see its settings in the panel on the right; the switch turns it
 | Screen Filters | Turns off dark screen edges, background blur and gray-out. |
 | Delirium | Removes the fog and ash, including the second fog layer in PoE 2. |
 | Corpses | Makes bodies vanish a second after monsters die. |
-| Particles, Effects, Microtransactions | Remove particle, skill, buff and shop effects. Boss mechanics, dangerous ground, portals, map devices and waypoints are kept, and the list of kept folders can be changed. |
+| Particles, Effects, Microtransactions | Remove particle, skill, buff and shop effects. Each patch has its own list of folders to keep, including exceptions for boss mechanics, dangerous ground, portals, map devices and waypoints. |
 | Loading Screen | Hides the loading screen picture, tip and area name. |
 | Black Screen | Makes the game screen black. Experimental. |
 

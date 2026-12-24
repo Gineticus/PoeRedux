@@ -38,13 +38,11 @@ jobs:
           ## PoE Redux ${{ github.ref_name }}
 
           ### Changelog
-          - **Unique Items** — Show selected unique drops on the minimap in both games. Search by name, filter by selection and choose an icon for each item. The name and icon stay on the map until pickup. Only identifiable variants appear in the list.
-          - **Monster Icons** — With `Unknown` enabled, distant monsters can now appear on the minimap while asleep. The patch also restores missing markers when monsters wake up.
-          - **Color Mods** — The mod list now loads from your installed game when you open the panel. New supported modifiers appear after game updates without waiting for a PoeRedux release.
-          - **Delirium** — In PoE 2, the patch now removes the second fog layer and the initial burst of fog while keeping the directional wind ribbons. Effects and Particles can still hide the ribbons.
-          - **Effects and Particles** — Updated the default kept folders in PoE 2 to preserve more boss mechanics, attack warnings and interactive objects. You can edit the exclusions in each patch.
-          - **Patch storage** — Apply and Restore now compact affected bundles to limit disk usage. Previous bundles stay in place until the new index is saved.
-          - **Memory usage** — PoeRedux now releases temporary game data after loading minimap icons, unique items and mod descriptions.
+          - **Unique Items** — Missing items and models no longer stop Apply. Fixed the model path for Hide of the Vendigo in PoE 1. If a custom icon disappears, PoeRedux uses `QuestObject` or skips the item if both icons are missing. The run log lists substitutions and skipped items. Your saved choices are preserved.
+          - **Corpses** — Revival now cancels the one-second hide timer, including when a boss returns without the usual revive animation.
+          - **Performance** — Effects, Particles and Microtransactions scan game folders faster and allocate less memory. Release builds also use server garbage collection when processing large game indexes.
+          - **Effects and Particles** — Each patch now lists the microtransactions folder among its editable exclusions. It stays excluded by default. Removing it lets that patch affect shop visuals even when Microtransactions is off.
+          - **Black Screen** — The patch now has an **Experimental** badge. **All on** still includes it.
 
           ### Installation
           1. Download `PoeRedux-${{ github.ref_name }}-win-x64.exe`
