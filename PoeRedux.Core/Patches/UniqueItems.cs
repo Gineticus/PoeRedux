@@ -26,21 +26,12 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
     public string Description => "Highlight selected unique drops";
     public HashSet<string> Selected { get; } = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _itemIcons = new(StringComparer.Ordinal);
-    public string Icon
-    {
-        get;
-        set
-        {
-            if (MonsterIcons.IsIconName(value))
-                field = value;
-        }
-    } = DefaultIcon;
 
-    public string IconOf(string name) => _itemIcons.GetValueOrDefault(name, Icon);
+    public string IconOf(string name) => _itemIcons.GetValueOrDefault(name, DefaultIcon);
 
     public void SetIcon(string name, string icon)
     {
-        if (icon == Icon)
+        if (icon == DefaultIcon)
             _itemIcons.Remove(name);
         else if (MonsterIcons.IsIconName(icon))
             _itemIcons[name] = icon;
@@ -50,14 +41,11 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
     {
         Selected.Clear();
         _itemIcons.Clear();
-        Icon = DefaultIcon;
     }
 
     public JsonObject? SaveSettings()
     {
         JsonObject? settings = null;
-        if (Icon != DefaultIcon)
-            (settings ??= [])["icon"] = Icon;
         if (_itemIcons.Count > 0)
         {
             var icons = new JsonObject();
@@ -73,8 +61,6 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
     public void LoadSettings(JsonObject settings)
     {
         ResetSettings();
-        if (settings["icon"] is JsonValue icon && icon.TryGetValue<string>(out var name))
-            Icon = name;
         if (settings["itemIcons"] is JsonObject icons)
             foreach (var (itemName, value) in icons)
                 if (!string.IsNullOrWhiteSpace(itemName) && value is JsonValue id && id.TryGetValue<string>(out var iconName))
