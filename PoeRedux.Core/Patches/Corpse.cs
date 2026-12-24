@@ -1,6 +1,5 @@
 using LibBundle3.Nodes;
 using PoeRedux.Helpers;
-using System.Text.RegularExpressions;
 
 namespace PoeRedux.Patches;
 
@@ -11,45 +10,55 @@ public class Corpse : IPatch
     public string Description => "Bodies vanish a second after death";
 
     public void Collect(DirectoryNode root, PatchPlan plan) =>
-        HideCorpses(root, plan, onDeath: "{Delay( 1.0, { DisableRendering(); } );}");
+        HideCorpses(root, plan, immediate: false);
 
-    // The empty top-level Life block: over three lines in PoE 1, "Life {}" in PoE 2. Life inside client { } is
-    // indented, so it never matches.
-    private static readonly Regex EmptyLife = new(@"^Life(?:\r\n\{\r\n\}| \{\})(?=\r\n|\z)", RegexOptions.Multiline);
+    private const string Marker = "// PoE Redux: corpses";
+    private const string Timer = "poeredux_hide_corpse";
 
-    // The top-level Actor block, up to its closing brace: the lines inside are indented.
-    private static readonly Regex ActorEnd = new(@"^Actor\r\n\{\r\n.*?\r\n(?=\}(?:\r\n|\z))", RegexOptions.Multiline | RegexOptions.Singleline);
-
-    /// <summary>
-    /// Edits metadata/monsters/monster.ot of either game: monsters that spawn dead are not rendered,
-    /// <paramref name="onDeath"/> runs when a monster dies, and a revived monster is rendered again. The file is
-    /// changed only when both blocks are there: hiding corpses without rendering revived monsters again would make
-    /// them invisible.
-    /// </summary>
-    internal static void HideCorpses(DirectoryNode root, PatchPlan plan, string onDeath)
+    internal static void HideCorpses(DirectoryNode root, PatchPlan plan, bool immediate)
     {
         var monster = GameTree.FindFile(root, "metadata/monsters/monster.ot");
         if (monster is null)
             return;
-        plan.Add(monster, Utf16.Edit(data => Edit(data, onDeath)));
+        plan.Add(monster, Utf16.Edit(data => Edit(data, immediate)));
     }
 
-    internal static string? Edit(string data, string onDeath)
+    internal static string? Edit(string data, bool immediate)
     {
-        var life = EmptyLife.Match(data);
-        var actor = ActorEnd.Match(data);
-        if (!life.Success || !actor.Success)
+        // Keep the original Life and Actor components in place. Black Screen can target the same file.
+        var blocks = OtFile.TopLevelBlocks(data);
+        var life = blocks.FirstOrDefault(b => b.Name == "Life");
+        if (life.Name is null || !data.AsSpan(life.Open + 1, life.Close - life.Open - 1).IsWhiteSpace()
+            || !blocks.Any(b => b.Name == "Actor") || data.Contains(Marker, StringComparison.Ordinal))
             return null;
-        // The later block first, so the earlier one's index still holds.
-        var edits = new[]
-        {
-            (Index: life.Index, Length: life.Length,
-                Text: "Life\r\n{\r\n\ton_spawned_dead = {RemoveEffects(); DisableRendering();}\r\n\ton_death = " + onDeath + "\r\n}"),
-            (Index: actor.Index + actor.Length, Length: 0,
-                Text: "\ton_start_Revive = {RemoveEffects(); EnableRendering();}\r\n"),
-        };
-        foreach (var (index, length, text) in edits.OrderByDescending(e => e.Index))
-            data = data.Remove(index, length).Insert(index, text);
-        return data;
+
+        // A fast revive must cancel the pending hide. Kulemak returns with Emerge2/Emerge3
+        // instead of the Revive action, so the Life event has to handle that path too.
+        var cancel = immediate ? "" : $"CancelStateTimer( {Timer} ); ";
+        var hide = immediate ? "DisableRendering();" : $"{cancel}StartStateTimer( {Timer}, 1.0 );";
+        var show = cancel + "EnableRendering();";
+        var script = $$"""
+                {{Marker}}
+                Life
+                {
+                    on_spawned_dead = { RemoveEffects(); DisableRendering(); }
+                    on_death = { {{hide}} }
+                    on_revive = { {{show}} }
+                }
+                Actor
+                {
+                    on_start_Revive = { RemoveEffects(); {{show}} }
+                }
+
+            """;
+        if (!immediate)
+            script += $$"""
+                    StateMachine
+                    {
+                        on_timer_{{Timer}} = { DisableRendering(); }
+                    }
+
+                """;
+        return OtFile.AddToBlock(data, "client", script.ReplaceLineEndings("\r\n"));
     }
 }

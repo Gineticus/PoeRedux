@@ -12,5 +12,5 @@ public class NoCorpse : IPatch
     public string Description => "";
 
     public void Collect(DirectoryNode root, PatchPlan plan) =>
-        Corpse.HideCorpses(root, plan, onDeath: "{ DisableRendering(); }");
+        Corpse.HideCorpses(root, plan, immediate: true);
 }
