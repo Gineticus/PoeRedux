@@ -11,13 +11,13 @@ using System.Text.RegularExpressions;
 
 namespace PoeRedux.Patches;
 
-public sealed record UniqueChoice(string Name, int[] Rows, bool Partial);
+public sealed record UniqueChoice(string Name, int[] Rows);
 
 public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
 {
     internal const string World = "metadata/miscellaneousobjects/worlditem.ot";
     private const string DefaultIcon = "QuestObject";
-    private sealed record Slot(string Tag, string Model, string Name);
+    private sealed record Slot(string Tag, string Model, string Name, string Icon);
 
     private string Table(string name) => (Game == PoeGame.PoE2 ? "data/balance/" : "data/") + name + ".datc64";
     public PoeGame Game => game;
@@ -26,6 +26,8 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
     public string Description => "Highlight selected unique drops";
     public HashSet<string> Selected { get; } = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _itemIcons = new(StringComparer.Ordinal);
+    private readonly List<string> _notes = [];
+    public IReadOnlyList<string> Notes => _notes;
 
     public string IconOf(string name) => _itemIcons.GetValueOrDefault(name, DefaultIcon);
 
@@ -73,9 +75,12 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
 
     public IReadOnlyList<UniqueChoice> ReadCatalog(string path) => GameIndex.ReadOnly(path, index =>
         Catalog(index.ReadRequired(Table("words")), index.ReadRequired(Table("uniquestashlayout")),
-            new Dat64(index.ReadRequired(Table("itemvisualidentity"))), out _));
+            new Dat64(index.ReadRequired(Table("itemvisualidentity"))), model => index.TryGetFile(model, out _)));
 
-    private UniqueChoice[] Catalog(byte[] words, byte[] layout, Dat64 visuals, out HashSet<string> alternateNames)
+    // Hide of the Vendigo has a double slash in the table but a single one in the index.
+    private static string ModelPath(Dat64 visuals, int row) => Regex.Replace(visuals.String(row, 16), "/+", "/");
+
+    private UniqueChoice[] Catalog(byte[] words, byte[] layout, Dat64 visuals, Func<string, bool> hasModel)
     {
         if (visuals.RowWidth != (Game == PoeGame.PoE2 ? 1033 : 620))
             throw new InvalidDataException("Unsupported ItemVisualIdentity layout.");
@@ -84,7 +89,6 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
         if (names.RowWidth != 64 || stash.RowWidth != 83)
             throw new InvalidDataException("Unsupported unique item table layout.");
         var owners = new Dictionary<int, HashSet<string>>();
-        alternateNames = new(StringComparer.Ordinal);
         const int alternateArtFlag = 82;
         for (var i = 0; i < stash.RowCount; i++)
         {
@@ -94,10 +98,7 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
             if (name.Length == 0)
                 throw new InvalidDataException("Empty unique item name.");
             if (stash.Row(i)[alternateArtFlag] != 0)
-            {
-                alternateNames.Add(name);
                 continue;
-            }
             if (!owners.TryGetValue(row, out var set))
                 owners[row] = set = new(StringComparer.Ordinal);
             set.Add(name);
@@ -110,7 +111,8 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
                 var rows = g.Where(x => owners[x.row].Count == 1).Select(x => x.row).ToArray();
                 if (rows.Any(row => row < 0 || row >= visuals.RowCount))
                     throw new InvalidDataException("Invalid unique visual row.");
-                return new UniqueChoice(g.Key, rows, rows.Length != g.Count());
+                var usable = Array.FindAll(rows, row => hasModel(ModelPath(visuals, row).ToLowerInvariant()));
+                return new UniqueChoice(g.Key, usable);
             })
             .Where(item => item.Rows.Length > 0)
             .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -118,10 +120,29 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
 
     public void Collect(DirectoryNode root, PatchPlan plan)
     {
+        _notes.Clear();
         if (Selected.Count == 0)
             return;
         FileNode Require(string path) => GameTree.FindFile(root, path.ToLowerInvariant())
             ?? throw new InvalidDataException("Unique Items requires " + path);
+        var file = Require(Table("itemvisualidentity"));
+        var source = plan.ReadOriginal(file.Record);
+        var table = new Dat64(source);
+        var catalog = Catalog(Require(Table("words")).Record.Read().ToArray(),
+            Require(Table("uniquestashlayout")).Record.Read().ToArray(), table,
+            model => GameTree.FindFile(root, model) is not null);
+        var selected = catalog.Where(c => Selected.Contains(c.Name)).ToArray();
+        foreach (var name in Selected.Except(selected.Select(c => c.Name)))
+            _notes.Add($"{name} unavailable, skipped");
+        if (selected.Length == 0)
+            return;
+
+        var available = plan.IdRows(root, MinimapIconPictures.TablePath(Game))
+            ?? throw new InvalidDataException("Cannot read the minimap icons.");
+        var chosen = ResolveIcons(selected, available);
+        if (chosen.Count == 0)
+            return;
+
         var world = Require(World);
         var script = Encoding.Unicode.GetString(plan.ReadOriginal(world.Record));
         if (script.Contains("ekDropMarker"))
@@ -130,22 +151,6 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
             script.Contains("on_construction_complete") || script.Contains("on_delete") || script.Contains("WorldDescription"))
             throw new InvalidDataException("Unsupported WorldItem script. Restore other loot patches first.");
 
-        var file = Require(Table("itemvisualidentity"));
-        var source = plan.ReadOriginal(file.Record);
-        var table = new Dat64(source);
-        var catalog = Catalog(Require(Table("words")).Record.Read().ToArray(),
-            Require(Table("uniquestashlayout")).Record.Read().ToArray(), table, out var alternateNames);
-        var chosen = catalog.Where(c => Selected.Contains(c.Name)).ToArray();
-        // Older settings can include a name whose only distinct visual was alternate art.
-        if (Selected.Except(chosen.Select(c => c.Name)).Any(name => !alternateNames.Contains(name)))
-            throw new InvalidDataException("Some selected uniques are unavailable. Review your selection.");
-        if (chosen.Length == 0)
-            return;
-        var available = plan.IdRows(root, MinimapIconPictures.TablePath(Game))
-            ?? throw new InvalidDataException("Cannot read the minimap icons.");
-        foreach (var item in chosen)
-            if (!available.ContainsKey(IconOf(item.Name)))
-                throw new InvalidDataException($"Choose an available minimap icon for {item.Name}.");
         var (bytes, slots) = Bind(source, table, chosen);
         // Share the source bytes, but give each unique its own animated object path.
         var models = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -156,7 +161,7 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
             plan.AddResource(slot.Tag, model);
         }
         var names = slots.Select(s => s.Name).ToArray();
-        if (!UsesNpcCaptions || names.Any(name => IconOf(name) != "NPC"))
+        if (!UsesNpcCaptions || slots.Any(s => s.Icon != "NPC"))
             MinimapMarker.Register(plan);
         if (UsesNpcCaptions)
             plan.AddObject(CaptionType, Utf16.WithBom(CaptionTemplate + "\r\n"));
@@ -166,6 +171,26 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
             : throw new InvalidDataException("Conflicting ItemVisualIdentity edit."));
         plan.Add(world, Utf16.Edit(text => text == script ? script.TrimEnd() + "\r\n" + block + "\r\n"
             : throw new InvalidDataException("Conflicting WorldItem edit.")));
+    }
+
+    // Resolve icons for this run only. A later game update may bring a saved icon back.
+    private List<(UniqueChoice Item, string Icon)> ResolveIcons(UniqueChoice[] selected, IReadOnlyDictionary<string, int> available)
+    {
+        var chosen = new List<(UniqueChoice, string)>();
+        foreach (var item in selected)
+        {
+            var icon = IconOf(item.Name);
+            if (available.ContainsKey(icon))
+                chosen.Add((item, icon));
+            else if (available.ContainsKey(DefaultIcon))
+            {
+                _notes.Add($"{item.Name}: no minimap icon {icon}, {DefaultIcon} used");
+                chosen.Add((item, DefaultIcon));
+            }
+            else
+                _notes.Add($"{item.Name}: no available minimap icon, skipped");
+        }
+        return chosen;
     }
 
     // In PoE 1 the NPC icon alone on a regular marker did not display text.
@@ -198,14 +223,14 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
         }
         """;
 
-    private static (byte[] Bytes, Slot[] Slots) Bind(byte[] source, Dat64 table, IReadOnlyList<UniqueChoice> chosen)
+    private static (byte[] Bytes, Slot[] Slots) Bind(byte[] source, Dat64 table, List<(UniqueChoice Item, string Icon)> chosen)
     {
-        var rows = chosen.SelectMany(c => c.Rows.Select(row => (Row: row, c.Name))).OrderBy(x => x.Row).ToArray();
+        var rows = chosen.SelectMany(c => c.Item.Rows.Select(row => (Row: row, c.Item.Name, c.Icon))).OrderBy(x => x.Row);
         // Different uniques can share one ground model. Preserve the name in the dispatch key.
-        var groups = rows.GroupBy(x => (Model: table.String(x.Row, 16), x.Name), x => x.Row).ToArray();
+        var groups = rows.GroupBy(x => (Model: ModelPath(table, x.Row), x.Name, x.Icon), x => x.Row).ToArray();
         // Use the first visual row as a stable id even when other items are deselected.
         var slots = groups.Select(g => new Slot(
-            FormattableString.Invariant($"{PatchPlan.UniqueSlotPrefix}{g.First()}.ao"), g.Key.Model, g.Key.Name)).ToArray();
+            FormattableString.Invariant($"{PatchPlan.UniqueSlotPrefix}{g.First()}.ao"), g.Key.Model, g.Key.Name, g.Key.Icon)).ToArray();
 
         // Refuse stale references even for unselected items before reusing a slot.
         ReadOnlySpan<byte> data = source.AsSpan(table.DataOffset);
@@ -242,7 +267,7 @@ public sealed class UniqueItems(PoeGame game) : IPatch, IPatchSettings
         const string caption = "poeredux_caption";
         for (var i = 0; i < slots.Length; i++)
         {
-            var icon = IconOf(slots[i].Name);
+            var icon = slots[i].Icon;
             var separateIcon = !UsesNpcCaptions || icon != "NPC";
             lines.AddRange([
                 $"\t\t\tIfAnimatedObject( '{slots[i].Tag}', (){{",

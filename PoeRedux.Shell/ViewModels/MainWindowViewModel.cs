@@ -250,6 +250,8 @@ public partial class MainWindowViewModel : ObservableObject
             log.Line($"result: checked {result.FilesChecked}, written {result.FilesWritten}, restored {result.FilesRestored}, backed up {result.FilesBackedUp}, replaced by game {result.FilesReplacedByGame}");
             foreach (var note in patches.OfType<MonsterIcons>().SelectMany(p => p.Notes))
                 log.Line("monster-icons: " + note);
+            foreach (var note in patches.OfType<UniqueItems>().SelectMany(p => p.Notes))
+                log.Line("unique-items: " + note);
 
             var foundNothing = result.PatchesThatFoundNothing;
             var applied = patches.Count - foundNothing.Count;

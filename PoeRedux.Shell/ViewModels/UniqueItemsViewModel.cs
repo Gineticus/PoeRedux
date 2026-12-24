@@ -24,7 +24,7 @@ public sealed partial class UniqueItemsViewModel : SettingsViewModel
         _icons.Changed += Reload;
     }
 
-    public override string Summary => $"{_items.Selected.Count} selected";
+    public override string Summary => $"{(CatalogNote is null ? _rows.Count(row => row.IsOn) : _items.Selected.Count)} selected";
 
     private UniqueRow[] _rows = [];
     public IReadOnlyList<UniqueFilter> Filters { get; } = Enum.GetValues<UniqueFilter>();
@@ -84,9 +84,9 @@ public sealed partial class UniqueItemsViewModel : SettingsViewModel
             if (version != _version)
                 return;
             _rows = choices.Select(c => new UniqueRow(c, _items, _icons, SelectionChanged, NotifyChanged)).ToArray();
+            CatalogNote = null;
             NotifyChanged();
             OnPropertyChanged(nameof(Choices));
-            CatalogNote = null;
         }
         catch (Exception e)
         {
@@ -101,7 +101,7 @@ public sealed partial class UniqueItemsViewModel : SettingsViewModel
 public sealed class UniqueRow(UniqueChoice choice, UniqueItems patch, IconCatalog icons,
     Action selectionChanged, Action iconChanged) : ObservableObject, IIconRow
 {
-    public string Name => choice.Name + (choice.Partial ? " (some variants)" : "");
+    public string Name => choice.Name;
     internal void Refresh()
     {
         OnPropertyChanged(nameof(IsOn));
