@@ -48,6 +48,7 @@ public abstract partial class SettingsViewModel : ObservableObject
     {
         ColorMods colorMods => new ColorModsViewModel(colorMods),
         Camera camera => new CameraViewModel(camera),
+        AtlasFog fog => new AtlasFogViewModel(fog),
         Minimap minimap => new MinimapViewModel(minimap),
         MonsterIcons icons => new MonsterIconsViewModel(icons, catalog),
         UniqueItems items => new UniqueItemsViewModel(items, catalog),
@@ -61,6 +62,27 @@ public abstract partial class SettingsViewModel : ObservableObject
 public sealed class InfoViewModel(IPatch patch) : SettingsViewModel(patch)
 {
     public override void Reload() { }
+}
+
+public sealed class AtlasFogViewModel(AtlasFog fog) : SettingsViewModel(fog)
+{
+    public override string Summary => $"{fog.OpacityPercent}%";
+
+    public double OpacityPercent
+    {
+        get => fog.OpacityPercent;
+        set
+        {
+            if (!double.IsFinite(value)) return;
+            int percent = (int)Math.Round(Math.Clamp(value, 0, 100));
+            if (percent == fog.OpacityPercent) return;
+            fog.OpacityPercent = percent;
+            Reload();
+            NotifyChanged();
+        }
+    }
+
+    public override void Reload() => OnPropertyChanged(nameof(OpacityPercent));
 }
 
 public sealed partial class CameraViewModel : SettingsViewModel

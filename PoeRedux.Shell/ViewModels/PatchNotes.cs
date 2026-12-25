@@ -14,7 +14,7 @@ public static class PatchNotes
         "minimap" => "Edits the two minimap shaders so the whole map shows from the start.",
         "unique-items" => "Adds minimap icons and names to selected unique drops.",
         "monster-icons" => "Adds minimap icons to bosses, monsters by rarity and chosen objects.",
-        "atlas-fog" => "Empties the Atlas fog of war shader graph, worldmap_fogofwar.fxgraph.",
+        "atlas-fog" => "Adjust the fog over unexplored Atlas regions. Lower values reveal more terrain while keeping the original shape of the fog.",
         "environment" => "Switches off weather layers in every area's .env file.",
         "light" => "Switches off light layers in every area's .env file.",
         "shadow" => "Sets shadows_enabled to false in every area's .env file.",

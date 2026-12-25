@@ -32,6 +32,25 @@
     <DataTemplate DataType="vm:ColorModsViewModel"><views:ColorModsView /></DataTemplate>
     <DataTemplate DataType="vm:CameraViewModel"><views:CameraView /></DataTemplate>
     <DataTemplate DataType="vm:MinimapViewModel"><views:MinimapView /></DataTemplate>
+    <DataTemplate DataType="vm:AtlasFogViewModel" x:DataType="vm:AtlasFogViewModel">
+      <StackPanel Spacing="8" Margin="0,6,8,4">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Fog strength" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Classes="mono" FontSize="18" Foreground="{StaticResource AccentBrush}"
+                     Text="{Binding Summary}" />
+        </Grid>
+        <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                SmallChange="1" LargeChange="5" AutomationProperties.Name="Fog strength in percent"
+                Value="{Binding OpacityPercent, Mode=TwoWay}" />
+        <Grid ColumnDefinitions="*,*,*">
+          <TextBlock Classes="secondary" Text="Clear" />
+          <TextBlock Grid.Column="1" Classes="secondary" HorizontalAlignment="Center" Text="Balanced" />
+          <TextBlock Grid.Column="2" HorizontalAlignment="Right" Classes="secondary" Text="Original fog" />
+        </Grid>
+        <TextBlock Classes="secondary" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Default 50%. Close the game and click Apply to update the Atlas." />
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="vm:IconPickerViewModel"><views:IconPickerView /></DataTemplate>
     <DataTemplate DataType="vm:UniqueItemsViewModel"><views:UniqueItemsView /></DataTemplate>
     <DataTemplate DataType="vm:MonsterIconsViewModel"><views:MonsterIconsView /></DataTemplate>
