@@ -253,7 +253,9 @@ public partial class MainWindowViewModel : ObservableObject
             foreach (var note in patches.OfType<UniqueItems>().SelectMany(p => p.Notes))
                 log.Line("unique-items: " + note);
 
-            var foundNothing = result.PatchesThatFoundNothing;
+            // Full opacity intentionally leaves the original graph untouched.
+            var foundNothing = result.PatchesThatFoundNothing
+                .Where(p => p is not AtlasFog { OpacityPercent: 100 }).ToList();
             var applied = patches.Count - foundNothing.Count;
             var text = applied == patches.Count
                 ? $"Applied {Patches(applied)}, {Files(result.FilesWritten)} changed"
